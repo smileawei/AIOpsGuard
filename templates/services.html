@@ -1,0 +1,4 @@
+<section class="card">
+<div class="card-head"><h2>服务状态</h2><small>最近心跳</small></div>
+{% for label,ok in services %}<div class="line">{{ label }}<span class="running-state push {% if ok %}good{% else %}warn{% endif %}"><i></i>{% if ok %}正常{% else %}未就绪{% endif %}</span></div>{% endfor %}
+</section>

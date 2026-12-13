@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><head>{% include "head.html" %}</head>
+<body class="login-page">
+<section class="login-art">
+  <a class="brand" href="/"><img src="/static/mark.svg" alt="">OpsGuard</a>
+  <div class="art-center">
+    <img src="/static/layers.svg" alt="">
+    <h2>AI 运维诊断平台</h2>
+    <p>独立审核每次采集，用真实指标解释系统异常。</p>
+  </div>
+  <small>OPSGUARD &nbsp; / &nbsp; READ-ONLY OPERATIONS</small>
+</section>
+<main class="login-main">
+  <button class="iconbutton theme" type="button" aria-label="切换明暗主题">{% include "icon.html" with icon="moon" %}{% include "icon.html" with icon="sun" %}</button>
+  <form method="post" class="login-box">{% csrf_token %}
+    <a class="brand" href="/"><img src="/static/mark.svg" alt="">OpsGuard</a>
+    <h1>管理员登录</h1><p>登录 OpsGuard 控制台</p>
+    {% if invalid %}<div class="notice error" role="alert">{% if limited %}尝试次数过多，请在 5 分钟后重试。{% else %}用户名或密码不正确。{% endif %}</div>{% endif %}
+    <label for="login-user">用户名</label>
+    <input name="username" id="login-user" autocomplete="username" required maxlength="150" placeholder="输入管理员用户名" autofocus>
+    <label for="login-pw">密码</label>
+    <input type="password" name="password" id="login-pw" autocomplete="current-password" required maxlength="4096" placeholder="输入密码">
+    <button class="btn primary wide">登录控制台 {% include "icon.html" with icon="arrow" %}</button>
+    <div class="subtle">{% include "icon.html" with icon="lock" %}仅限授权管理员访问</div>
+  </form>
+</main>
+</body></html>

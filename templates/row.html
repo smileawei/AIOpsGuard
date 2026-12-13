@@ -1,0 +1,10 @@
+<div class="row-wrap">
+<a class="session-row" href="{% url 'session' s.pk %}">
+  <span class="tile neutral">{% if s.mode == 'probe' %}{% include "icon.html" with icon="server" %}{% else %}{% include "icon.html" with icon="chat" %}{% endif %}</span>
+  <div class="shrink"><b class="cut">{{ s.label|truncatechars:70 }}</b><small>{{ s.alias }} · {{ s.updated|date:"m-d H:i" }}{% if s.turns %} · {{ s.turns }} 轮{% endif %}</small></div>
+  <span class="badge {{ s.last.status }} push">{{ s.last.get_status_display }}</span>{% include "icon.html" with icon="chevron" %}
+</a>
+{% if section == 'history' %}
+<form method="post" action="{% url 'clear' s.pk %}" data-confirm="清除整个会话及所有对话和证据？操作不可撤销，审计元数据保留。">{% csrf_token %}<button class="iconbutton danger" {% if s.last.busy %}disabled{% endif %} aria-label="清除该会话" title="清除会话">{% include "icon.html" with icon="trash" %}</button></form>
+{% endif %}
+</div>

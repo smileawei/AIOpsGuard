@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="heading"><div><h1>系统设置</h1><p>调整诊断预算、数据保留时间和管理员安全设置。</p></div></div>
+<div class="columns">
+<div class="stack">
+<form class="card form" method="post">{% csrf_token %}<h2>诊断与存储</h2>
+{% include "fields.html" %}<div class="actions"><button class="btn primary">保存设置</button></div></form>
+<form class="card form" method="post">{% csrf_token %}<input type="hidden" name="section" value="password"><h2>更新管理员密码</h2>
+{% include "fields.html" with form=pw %}<div class="actions"><button class="btn">更新密码</button></div></form>
+</div>
+<div class="stack">{% include "services.html" %}
+<section class="card pad"><h2>OpsGuard <small>v{{ version }}</small></h2><p>单机部署 · 只读执行 · 独立审核</p>
+<p>对话和 API Key 加密保存。缩短保留时间后，过期会话将在下一次清理时移除。审计记录独立保存。</p></section>
+</div></div>
+{% endblock %}

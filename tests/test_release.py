@@ -1,0 +1,33 @@
+from unittest import TestCase
+
+from scripts import release
+
+
+class Release(TestCase):
+    def test_private_files(self):
+        for path in [
+            "runtime/db/control.sqlite3",
+            "./.env",
+            "deploy/sample.service",
+            "local.pem",
+            "old/secrets/history",
+            "cache/a.pyc",
+            ".legacy-local/README.md",
+        ]:
+            self.assertTrue(release.problem(path, b""), path)
+        for value in [
+            "-----BEGIN " + "OPENSSH PRIVATE KEY-----",
+            "https://example.org/?token=" + "A" * 30,
+            "postgresql://a:" + "not-real@db.example/db",
+            "/home/" + "demo/ops",
+            "id" + "@gmail.com",
+        ]:
+            self.assertTrue(release.problem("README.md", value.encode()), value)
+        self.assertFalse(release.problem(".env.example", b"OPSGUARD_PORT=8080"))
+        self.assertFalse(release.problem("tests/fixtures/provider.py", b"fake data"))
+
+    def test_hash_is_not_a_host_fingerprint(self):
+        self.assertFalse(release.problem("Dockerfile", b"FROM python@sha256:" + b"f" * 64))
+        self.assertEqual(
+            release.problem("notes.md", b"Key SHA256:" + b"z" * 43 + b"\n"), "deployment fingerprint"
+        )

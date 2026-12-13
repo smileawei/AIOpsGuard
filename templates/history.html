@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="heading"><div><h1>诊断历史</h1><p>回看诊断依据，导出报告或继续追问。</p></div><a class="btn primary" href="{% url 'diagnose' %}">{% include "icon.html" with icon="add" %}发起诊断</a></div>
+<section class="card">
+<form class="filters"><input name="q" value="{{ q }}" placeholder="主机别名或请求编号" aria-label="搜索主机或请求编号">
+<select name="status" aria-label="任务状态"><option value="">全部状态</option>{% for key,label in states %}<option value="{{ key }}" {% if state == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<button class="btn">{% include "icon.html" with icon="search" %}查询</button><a class="link" href="{% url 'history' %}">重置</a></form>
+{% for s in page %}{% include "row.html" %}{% empty %}<div class="empty"><span class="tile">{% include "icon.html" with icon="history" %}</span><strong>没有符合条件的会话</strong><p>完成的诊断和连接验证将显示在这里。</p></div>{% endfor %}
+{% include "pagination.html" %}
+</section>{% endblock %}

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 398" fill="none">
+ <defs>
+  <linearGradient id="blue"><stop stop-color="#265873"/><stop offset=".5" stop-color="#163953"/><stop offset="1" stop-color="#0a1c31"/></linearGradient>
+  <linearGradient id="green" x2=".8" y2="1"><stop stop-color="#0f746c"/><stop offset=".95" stop-color="#123848"/></linearGradient>
+  <linearGradient id="lid" x2="1" y2=".3"><stop stop-color="#2b7283"/><stop offset="1" stop-color="#10344e"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#13edc8" stop-opacity=".33"/><stop offset="1" stop-color="#0a9990" stop-opacity="0"/></radialGradient>
+  <path id="face" d="M169 180Q153 171 169 162L284 103Q300 95 316 103L431 162Q447 171 431 180L316 239Q300 247 284 239Z"/>
+  <g id="unit">
+   <path d="M161 171v33q0 5 8 9l115 59q16 8 32 0l115-59q8-4 8-9v-33" fill="url(#blue)" stroke="#367b8d"/>
+   <use href="#face" fill="url(#lid)" stroke="#4b92a5"/>
+   <path d="m183 201 41 21m-41-14 41 21" stroke="#081e36" stroke-width="3" stroke-linecap="round"/>
+   <path d="m368 228 18-9" stroke="#66ffe2" stroke-linecap="round" stroke-width="3"/>
+   <circle cx="401" cy="211" r="2.8" fill="#64ffdb"/><circle cx="412" cy="205" r="2.8" fill="#6cc4ff"/>
+  </g>
+  <g id="hub"><circle r="11" fill="#0b2b40" stroke="#318586"/><circle r="4" fill="#63efcc"/></g>
+ </defs>
+ <ellipse cx="300" cy="228" rx="300" ry="178" fill="url(#glow)"/>
+ <g stroke="#27647b" stroke-width="1.5">
+  <path d="M218 274 83 204H12m369 70 135-70h71M138 160l-63-32H47M462 160l63-32h28M210 103l-61-32H75m315 32 61-32h74M233 316l-72 38H81m286-38 72 38h80"/>
+  <path d="m431 131 68-35m-330 35-68-35M134 267H46m420 0h88m-98 22 64 35m-376-35-64 35" stroke-dasharray="4 7"/>
+  <path d="M300 44 68 163l232 120 232-120zM300 145 68 264l232 120 232-120z" opacity=".56"/>
+ </g>
+ <use href="#hub" x="83" y="204"/><use href="#hub" x="516" y="204"/><use href="#hub" x="149" y="71"/><use href="#hub" x="451" y="71"/>
+ <use href="#unit" y="61"/><use href="#unit" y="4"/><use href="#unit" y="-53"/>
+ <use href="#face" y="-53" fill="url(#green)" stroke="#56efcb" stroke-width="1.7"/>
+ <use href="#face" y="-53" transform="translate(42 17) scale(.86)" stroke="#5ad1c1" stroke-dasharray="4 6"/>
+ <path d="m230 119 31 16 23-12-11-31 64 52-13-33 17-9 27 14" stroke="#99ffe7" stroke-linejoin="round" stroke-linecap="round" stroke-width="5"/>
+ <g stroke="#55cfbf" stroke-dasharray="4 6"><path d="M192 201V69M406 201V69M300 192v137"/></g>
+ <g fill="#9affe9"><circle cx="192" cy="69" r="3"/><circle cx="406" cy="69" r="3"/><circle cx="300" cy="190" r="3"/></g>
+</svg>

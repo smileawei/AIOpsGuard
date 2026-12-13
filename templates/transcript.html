@@ -1,0 +1,54 @@
+<div class="columns session" data-busy="{% if current.busy %}1{% else %}0{% endif %}">
+<div class="stack">
+{% for turn in turns %}
+<section class="card turn">
+ <div class="card-head"><h2>第 {{ forloop.counter }} 轮 <small>{{ turn.created|date:"m-d H:i:s" }}</small></h2><span class="badge {{ turn.status }}">{{ turn.get_status_display }}</span></div>
+ <div class="question">{{ turn.prompt }}</div>
+ <div class="answer">
+   <div class="author"><span class="tile">{% include "icon.html" with icon="spark" %}</span><b>SRE 分析</b><small class="cut">{{ turn.permit.sre }}</small></div>
+   {% if turn.report %}
+   <div class="confidence">置信程度 <b>{{ turn.report.confidence }}</b>{% for id in turn.report.evidence %}<a href="#{{ id }}" class="tag">{{ id }}</a>{% endfor %}</div>
+   {% for label,value in turn.details %}<h3>{{ label }}</h3><p class="preserve">{{ value }}</p>{% endfor %}
+   {% elif turn.busy %}
+   <div class="loading" role="status"><i></i>{% if turn.status == 'queued' %}等待调度器接收任务{% elif turn.timeline.last.kind == 'proposal' %}等待独立审核{% elif turn.timeline.last.value.decision == 'ALLOW' %}正在采集只读指标{% else %}正在分析问题与证据{% endif %}…</div>
+   {% elif turn.problem %}<p class="notice {% if turn.status == 'denied' or turn.status == 'failed' %}error{% endif %}">{{ turn.problem }}</p>
+   {% elif conversation.mode == 'probe' %}<p>连接验证成功。已核验主机公钥，系统负载见采集证据。</p>
+   {% endif %}
+ </div>
+ <div class="turn-foot">
+   <a class="mono link" title="{{ turn.pk }}" href="{% url 'audit' %}?run={{ turn.pk }}">审计 · {{ turn.pk|slice:":12" }}</a>
+   {% if turn.busy %}<form method="post" action="{% url 'cancel' turn.pk %}">{% csrf_token %}<button class="btn danger">取消任务</button></form>{% endif %}
+ </div>
+</section>
+{% endfor %}
+{% if not current.busy and conversation.mode == 'diagnose' %}
+{% if conversation.can_reply %}
+<form class="card form" method="post" data-lock action="{% url 'reply' conversation.pk %}">{% csrf_token %}
+<label for="reply">继续追问</label><textarea required id="reply" name="question" rows="3" maxlength="3000" placeholder="围绕这台主机继续分析…"></textarea>
+<div class="actions"><small>新一轮将重新校验和审核，可能产生费用。</small><button class="btn primary">{% include "icon.html" with icon="send" %}发送追问</button></div>
+</form>
+{% else %}<div class="notice warn">主机配置已变化，当前记录仅供回看。请新建诊断。</div>{% endif %}
+{% endif %}
+</div>
+<div class="stack evidence">
+ <section class="card">
+ <div class="card-head"><h2>审核与采集</h2><small>{{ evidence_count }} 条证据</small></div>
+ {% for turn in turns %}
+ <div class="timeline">
+ <div class="time-name">第 {{ forloop.counter }} 轮 · 审核模型 {{ turn.permit.review }}</div>
+ {% for e in turn.timeline %}
+ <div class="event {{ e.kind }} {{ e.value.decision }}">
+ <small>{{ e.created|date:"H:i:s" }}</small>
+ {% if e.kind == 'proposal' %}申请采集 · {{ e.label }}
+ {% elif e.kind == 'review' %}
+ {% if e.value.decision == 'ALLOW' %}<span class="good">审核通过</span>{% elif e.value.decision == 'DENY' %}<span class="danger">审核拒绝</span>{% else %}<span class="danger">审核未完成</span>{% endif %}
+ {% elif e.kind == 'unavailable' %}{{ e.label }}暂不可用
+ {% elif e.kind == 'evidence' %}<details id="{{ e.value.id }}" open><summary><span class="tag">{{ e.value.id }}</span> {{ e.label }}</summary>
+ <dl>{% for k,v in e.stats %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl></details>
+ {% endif %}
+ </div>
+ {% empty %}<small>本轮暂无采集步骤</small>{% endfor %}
+ </div>
+ {% endfor %}
+ </section>
+</div></div>

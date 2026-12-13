@@ -1,0 +1,2 @@
+<!doctype html><html lang="zh-CN"><head>{% include "head.html" with title="请求未完成" %}</head>
+<body class="error-page"><main class="card"><h1>{{ status }}</h1><p>{% if status == 403 %}请求校验未通过，请刷新页面或重新登录。{% elif status == 404 %}未找到对应的页面或记录。{% else %}请求暂时无法完成，请检查服务状态。{% endif %}</p><a class="btn primary" href="/">返回工作台</a></main></body></html>

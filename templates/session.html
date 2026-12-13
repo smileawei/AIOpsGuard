@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="heading">
+<div><h1>{{ conversation.alias }}</h1><p>{% if conversation.mode == 'probe' %}连接验证{% else %}诊断会话{% endif %} · {{ conversation.created|date:"Y-m-d H:i" }}</p></div>
+<div class="buttons"><a class="btn" href="{% url 'report' conversation.pk %}">{% include "icon.html" with icon="download" %}导出报告</a>
+<a class="btn primary" href="{% url 'diagnose' %}">{% include "icon.html" with icon="add" %}新建诊断</a></div>
+</div>
+<div id="session" data-refresh="{% url 'status' conversation.pk %}">{% include "transcript.html" %}</div>
+<div id="connection" hidden class="notice warn" role="status">进度更新中断，正在重新连接。不会重新发起采集。</div>
+{% endblock %}
