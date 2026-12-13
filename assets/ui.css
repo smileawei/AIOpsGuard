@@ -67,6 +67,7 @@ summary {cursor:pointer}
 .preserve {white-space:pre-wrap;overflow-wrap:anywhere}
 .skip {position:fixed;z-index:99;left:10px;top:-100px;padding:12px;background:var(--paper);color:var(--brand)}
 .skip:focus {top:10px}
+.skip:not(:focus) {clip-path:inset(50%)}
 
 /* Navigation */
 .sidebar {position:fixed;inset:0 auto 0 0;width:var(--sidebar);z-index:5;display:flex;flex-direction:column;background:linear-gradient(165deg,#12283a 0%,var(--nav) 55%,#0a192a 100%);overflow-y:auto;color:#acbfd0}
@@ -408,4 +409,49 @@ table {width:100%;border-collapse:collapse;font-size:13px}
  .key-row {grid-template-columns:minmax(0,1fr);gap:8px}
  #model-options summary {flex-wrap:wrap}
  #model-options summary small {font-size:11px}
+}
+
+/* SSH enrollment */
+.host-actions,.destination {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#host-editor .form-grid .field {grid-column:auto}
+.step-title {display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.step-title:not(:first-child) {border-top:1px solid var(--line);padding-top:21px}
+.step-title>span {display:grid;place-items:center;background:var(--mint);color:var(--brand);width:25px;height:25px;border-radius:50%;font-weight:600;font-size:13px}
+.step-title h2 {font-size:15px}
+#host-editor .field-enabled {margin-bottom:0}
+#host-editor .field-host_key {margin-bottom:8px}
+#host-editor .field-confirmed {margin:14px 0}
+#host-editor .checkbox {align-items:flex-start;line-height:20px}
+#host-editor input[type=checkbox] {margin-top:2px;flex:none}
+#host-editor select,#key-manager input {min-width:0}
+#make-command {color:var(--brand);background:var(--mint);border-color:transparent}
+#make-command:hover:not(:disabled) {background:var(--mint);border-color:var(--brand)}
+.inset {padding:16px;background:var(--faint);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+#installer {margin-bottom:22px}
+.destination {justify-content:space-between;margin:12px 0}
+.destination .btn {min-height:35px;padding:6px 11px;font-size:13px}
+.destination b {font-weight:500}
+.key-tabs {display:flex;gap:4px;background:var(--hover);padding:3px;border-radius:8px}
+.key-tabs button {flex:auto;font-size:13px;padding:6px 4px;color:var(--muted);border-radius:6px}
+.key-tabs button[aria-pressed=true] {color:var(--brand);background:var(--paper);box-shadow:var(--shadow);font-weight:600}
+#command-details summary {color:var(--brand);margin-top:12px;font-size:13px}
+#install-command {white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;word-break:break-all}
+#host-id {margin-top:10px;background:var(--mint);border-color:transparent}
+#host-id b,#host-id small {color:var(--accent)}
+#changed-host {margin:8px 0 0}
+#host-editor .help:empty,#key-manager .help:empty {display:none}
+.help.failure {color:var(--danger)}
+#key-manager #create-key {margin-top:16px}
+#public-detail {margin-top:16px}
+#public-detail .destination {margin-top:0}
+#login-public {background:var(--paper)}
+#key-table td {overflow-wrap:anywhere}
+.copy-source {position:fixed;left:-10000px;top:0;opacity:0}
+@media(max-width:650px) {
+ .host-actions {width:100%}
+ .host-actions .btn {flex:auto}
+ .inset {padding:12px}
+ .destination .btn {width:100%}
+ .step-title {gap:7px}
+ .key-tabs button {font-size:12px}
 }

@@ -1,0 +1,44 @@
+<script src="/static/enroll.js?v={{ version }}" defer></script>
+<div id="host-editor" data-command="{% url 'host_command' %}" data-identity="{% url 'host_identity' %}" data-previous="{{ previous_fingerprint }}">
+  {% for error in form.non_field_errors %}<div class="notice error">{{ error }}</div>{% endfor %}
+  {% if insecure_network %}<div class="notice warn">当前网页使用 HTTP，网络中的第三方可能篡改命令。建议从部署机本机入口或可信 HTTPS 页面复制。</div>{% endif %}
+  <div class="step-title"><span>1</span><h2>连接信息</h2></div>
+  <div class="form-grid">
+    {% include "field.html" with field=form.address %}
+    {% include "field.html" with field=form.port %}
+    {% include "field.html" with field=form.username %}
+    {% include "field.html" with field=form.alias %}
+  </div>
+  <div class="step-title"><span>2</span><h2>安装登录公钥</h2><a class="link push" href="{% url 'keys' %}">SSH 密钥</a></div>
+  <div class="field {% if form.key_name.errors %}bad{% endif %}">
+    <label for="id_key_name">SSH 登录密钥</label>
+    <div class="key-row">{{ form.key_name }}<button type="button" id="make-command" class="btn">{% include "icon.html" with icon="key" %}<span>生成安装命令</span></button></div>
+    {{ form.key_name.errors }}
+    <div id="cmd-status" class="help" role="status">点击时在执行端新建密钥。私钥留在执行端，后台不会登录目标机。</div>
+  </div>
+  <div id="installer" class="inset" hidden>
+    <div class="key-tabs" role="group" aria-label="选择执行位置">
+      <button type="button" data-mode="ssh" aria-pressed="true">本机终端 · SSH</button>
+      <button type="button" data-mode="console" aria-pressed="false">目标机终端</button>
+    </div>
+    <div class="destination"><b id="target-label" class="mono"></b>
+      <button type="button" id="copy-command" class="btn primary">{% include "icon.html" with icon="copy" %}复制命令</button>
+    </div>
+    <div id="mode-hint" class="help"></div>
+    <details id="command-details"><summary>查看完整命令</summary>
+      <textarea id="install-command" class="mono" readonly rows="5" spellcheck="false" aria-label="公钥安装命令"></textarea>
+    </details>
+    <div id="copy-state" class="help" role="status"></div>
+  </div>
+  <div class="step-title"><span>3</span><h2>核对主机指纹</h2></div>
+  {% include "field.html" with field=form.host_key %}
+  {{ form.confirmation }}
+  <div id="fingerprint-state" role="status" class="help"></div>
+  <div id="host-id" class="inset" hidden>
+    <small>主机公钥指纹 · SHA-256</small><b class="mono" id="host-fingerprint"></b>
+    <div id="changed-host" class="notice warn" hidden>主机指纹与原记录不同。请确认换机或换钥原因后再保存。</div>
+  </div>
+  {% include "field.html" with field=form.confirmed %}
+  {% include "field.html" with field=form.enabled %}
+  <noscript>请启用 JavaScript 后生成命令并核对指纹。</noscript>
+</div>

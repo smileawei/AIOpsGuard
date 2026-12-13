@@ -1,12 +1,13 @@
 """Reviewer and executor processes. Only the reviewer holds the signing key."""
 
 import os
+import selectors
 import socket
 import sqlite3
 import sys
 import time
 from base64 import b64decode, b64encode
-from contextlib import closing
+from contextlib import ExitStack, closing
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -16,9 +17,10 @@ import remote
 import service
 from ops import models_api as api
 from ops import runtime as rt
+from ops import sshkeys
 from ops.runtime import Blocked, canonical
 
-BUSES = {"review": "reviewbus", "execute": "execbus"}
+BUSES = {"review": "reviewbus", "execute": "execbus", "keys": "keybus"}
 
 
 def binding(proposal):
@@ -136,10 +138,11 @@ def execute(ticket):
             raise Blocked("expired")
 
     try:
+        key_dir, name = sshkeys.location(host.get("key_name"))
         data = remote.probe(
-            host,
+            host | {"key_name": name},
             req["action"],
-            rt.root() / "ssh",
+            key_dir,
             min(9, body["until"] - time.time()),
             before_connect=before_connect,
         )
@@ -188,43 +191,60 @@ def call(role, payload, timeout):
         raise Blocked("unavailable") from exc
 
 
+def key_admin(request):
+    result = sshkeys.request(request)
+    if request["action"] == "create":
+        rt.heartbeat("execbus/status.json", keys=sshkeys.names())
+    return result
+
+
+def _respond(server, role, handler):
+    try:
+        conn, _ = server.accept()
+    except (BlockingIOError, ConnectionAbortedError):
+        return
+    with conn:
+        conn.settimeout(2)
+        try:
+            with rt.limit({"review": 24, "execute": 11, "keys": 3}[role]):
+                reply = {"data": handler(receive(conn))}
+        except Blocked as exc:
+            reply = {"error": exc.code}
+        except TimeoutError:
+            reply = {"error": "timeout"}
+        except Exception as exc:
+            print(role, "blocked", type(exc).__name__, file=sys.stderr, flush=True)
+            reply = {"error": "unavailable"}
+        try:
+            conn.sendall(canonical(reply))
+        except OSError:
+            pass
+
+
 def serve(role):
-    directory = BUSES[role]
-    path = rt.root() / directory / "service.sock"
-    if path.is_socket():
-        path.unlink()
-    handler = authorize if role == "review" else execute
-    with socket.socket(socket.AF_UNIX) as server:
-        server.bind(str(path))
-        path.chmod(0o600)
-        server.listen(4)
-        server.settimeout(2)
+    # Only Web and Executor can access keybus. The worker-facing socket accepts
+    # signed measurement tickets exclusively, even during enrollment.
+    handlers = {"review": {"review": authorize}, "execute": {"execute": execute, "keys": key_admin}}[role]
+    with ExitStack() as stack:
+        selector = stack.enter_context(selectors.DefaultSelector())
+        for service_name, handler in handlers.items():
+            path = rt.root() / BUSES[service_name] / "service.sock"
+            if path.is_socket():
+                path.unlink()
+            server = stack.enter_context(socket.socket(socket.AF_UNIX))
+            server.bind(str(path))
+            path.chmod(0o600)
+            server.listen(4)
+            server.setblocking(False)
+            selector.register(server, selectors.EVENT_READ, (service_name, handler))
         last = 0
         while True:
             if time.monotonic() - last >= 5:
-                data = {"keys": remote.key_names(rt.root() / "ssh")} if role == "execute" else {}
-                rt.heartbeat(directory + "/status.json", **data)
+                data = {"keys": sshkeys.names()} if role == "execute" else {}
+                rt.heartbeat(BUSES[role] + "/status.json", **data)
                 last = time.monotonic()
-            try:
-                conn, _ = server.accept()
-            except TimeoutError:
-                continue
-            with conn:
-                conn.settimeout(2)
-                try:
-                    with rt.limit(24 if role == "review" else 11):
-                        reply = {"data": handler(receive(conn))}
-                except Blocked as exc:
-                    reply = {"error": exc.code}
-                except TimeoutError:
-                    reply = {"error": "timeout"}
-                except Exception as exc:
-                    print(role, "blocked", type(exc).__name__, file=sys.stderr, flush=True)
-                    reply = {"error": "unavailable"}
-                try:
-                    conn.sendall(canonical(reply))
-                except OSError:
-                    pass
+            for selected, _ in selector.select(2):
+                _respond(selected.fileobj, *selected.data)
 
 
 if __name__ == "__main__":

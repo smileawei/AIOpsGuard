@@ -1,6 +1,6 @@
 name: opsguard
 x-service: &service
-  image: ${OPSGUARD_IMAGE:-opsguard-local:1.1.0}
+  image: ${OPSGUARD_IMAGE:-opsguard-local:1.2.0}
   pull_policy: never
   restart: unless-stopped
   init: true
@@ -46,6 +46,7 @@ services:
       - ${OPSGUARD_STATE:-./runtime}/reviewcfg:/state/reviewcfg
       - ${OPSGUARD_STATE:-./runtime}/activity:/state/activity:ro
       - ${OPSGUARD_STATE:-./runtime}/execbus:/state/execbus:ro
+      - ${OPSGUARD_STATE:-./runtime}/keybus:/state/keybus:ro
       - ${OPSGUARD_STATE:-./runtime}/reviewbus:/state/reviewbus:ro
     healthcheck:
       <<: *check
@@ -96,6 +97,8 @@ services:
       - ${OPSGUARD_STATE:-./runtime}/activity:/state/activity:ro
       - ${OPSGUARD_STATE:-./runtime}/inventory:/state/inventory:ro
       - ${OPSGUARD_STATE:-./runtime}/ssh:/state/ssh:ro
+      - ${OPSGUARD_STATE:-./runtime}/managed-ssh:/state/managed-ssh
+      - ${OPSGUARD_STATE:-./runtime}/keybus:/state/keybus
       - ${OPSGUARD_STATE:-./runtime}/execdb:/state/execdb
       - ${OPSGUARD_STATE:-./runtime}/execbus:/state/execbus
     healthcheck:

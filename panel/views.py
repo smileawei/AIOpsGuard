@@ -19,7 +19,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from ops import models_api
 from ops import runtime as rt
 
-from . import forms, jobs
+from . import enrollment, forms, jobs
 from .models import OPEN, Audit, Conversation, Host, LoginAttempt, Preferences, Profile, Run, uid
 from .text import ACTIONS, REPORT_LABELS, STATES, error, metrics
 
@@ -35,6 +35,8 @@ def admin(view):
 
 
 def page(request, name, section, title, **context):
+    host, _ = split_domain_port(request.get_host())
+    context["insecure_network"] = not request.is_secure() and host not in ("127.0.0.1", "localhost", "[::1]")
     return render(request, name + ".html", dict(section=section, title=title, **context))
 
 
@@ -161,14 +163,19 @@ def hosts(request):
     pages = paginate(request, rows)
     for row in pages["page"]:
         row.status = STATES.get(row.state, "暂无记录")
+        row.key_label = enrollment.key_title(row.key_name)
     return page(request, "hosts", "hosts", "主机管理", q=q, **pages)
 
 
 @admin
+@sensitive_post_parameters("host_key")
 @transaction.atomic
 def edit_host(request, pk=None):
     host = get_object_or_404(Host, pk=pk) if pk else None
+    previous_fingerprint = host.fingerprint if host else ""
     form = forms.HostForm(request.POST if request.method == "POST" else None, instance=host)
+    if not host and not form.is_bound and request.GET.get("key") in form.keys:
+        form.initial["key_name"] = request.GET["key"]
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         obj.revision = uid()
@@ -178,7 +185,14 @@ def edit_host(request, pk=None):
         messages.success(request, "主机已保存，可信公钥已固定。")
         return redirect("hosts")
     return page(
-        request, "edit", "hosts", "编辑主机" if pk else "添加主机", form=form, host=host, back="hosts"
+        request,
+        "edit",
+        "hosts",
+        "编辑主机" if pk else "添加主机",
+        form=form,
+        host=host,
+        previous_fingerprint=previous_fingerprint,
+        back="hosts",
     )
 
 
@@ -281,8 +295,6 @@ def edit_profile(request, pk=None):
         form=form,
         back="models",
         providers=forms.PROVIDERS,
-        insecure_network=not request.is_secure()
-        and split_domain_port(request.get_host())[0] not in ("127.0.0.1", "localhost", "[::1]"),
         profile=profile,
     )
 

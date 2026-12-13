@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block main %}
-<div class="heading"><div><h1>主机管理</h1><p>管理 Linux 主机、可信公钥和执行端密钥引用。</p></div><a class="btn primary" href="{% url 'host_new' %}">{% include "icon.html" with icon="add" %}添加主机</a></div>
+<div class="heading"><div><h1>主机管理</h1><p>管理 Linux 主机，配置 SSH 登录与主机身份。</p></div>
+<div class="buttons host-actions"><a class="btn" href="{% url 'keys' %}">{% include "icon.html" with icon="key" %}SSH 密钥</a><a class="btn primary" href="{% url 'host_new' %}">{% include "icon.html" with icon="add" %}添加主机</a></div></div>
 <section class="card">
 <div class="card-head"><h2>主机列表 <small>{{ page.paginator.count }}</small></h2>
 <form class="search" method="get"><input aria-label="按别名搜索" name="q" value="{{ q }}" placeholder="按别名搜索"><button class="iconbutton" aria-label="搜索">{% include "icon.html" with icon="search" %}</button></form></div>
@@ -8,7 +9,7 @@
 <div class="table-wrap"><table class="data"><thead><tr><th>主机 / 地址</th><th>密钥与指纹</th><th>状态</th><th>最近一次诊断</th><th>操作</th></tr></thead>
 <tbody>{% for h in page %}
 <tr><td data-label="主机"><b>{{ h.alias }}</b><small>{{ h.username }}@{{ h.address }} · {{ h.port }}</small></td>
-<td data-label="密钥"><span class="mono">{{ h.key_name }}</span><details class="fingerprint"><summary>查看主机指纹</summary><code>{{ h.fingerprint }}</code></details></td>
+<td data-label="密钥"><span class="mono">{{ h.key_label }}</span><details class="fingerprint"><summary>查看主机指纹</summary><code>{{ h.fingerprint }}</code></details></td>
 <td data-label="状态"><span class="badge {% if h.enabled %}done{% endif %}">{% if h.enabled %}已启用{% else %}已停用{% endif %}</span></td>
 <td data-label="最近诊断">{% if h.thread %}<a class="link" href="{% url 'session' h.thread %}">{{ h.status }}</a><small>{{ h.recent|date:"m-d H:i" }}</small>{% else %}<small>暂未诊断</small>{% endif %}</td>
 <td data-label="操作"><div class="ops">
@@ -18,12 +19,12 @@
 {% endif %}
 <a href="{% url 'host_edit' h.pk %}">编辑</a>
 <form method="post" action="{% url 'host_action' h.pk 'toggle' %}" {% if h.enabled %}data-confirm="停用 {{ h.alias }} 并取消关联的诊断任务？"{% endif %}>{% csrf_token %}<button>{% if h.enabled %}停用{% else %}启用{% endif %}</button></form>
-<form method="post" action="{% url 'host_action' h.pk 'delete' %}" data-confirm="移除主机 {{ h.alias }}？将取消关联任务，历史诊断记录保留。">{% csrf_token %}<button class="danger" aria-label="移除 {{ h.alias }}" title="移除主机">{% include "icon.html" with icon="trash" %}</button></form>
+<form method="post" action="{% url 'host_action' h.pk 'delete' %}" data-confirm="移除主机 {{ h.alias }}？将取消关联任务并保留历史记录。目标机上的公钥需另行撤销。">{% csrf_token %}<button class="danger" aria-label="移除 {{ h.alias }}" title="移除主机">{% include "icon.html" with icon="trash" %}</button></form>
 </div></td></tr>
 {% endfor %}</tbody></table></div>{% else %}
 <div class="empty"><span class="tile">{% include "icon.html" with icon="server" %}</span>
 {% if q %}<strong>没有匹配的主机</strong><a class="link" href="{% url 'hosts' %}">查看全部</a>
-{% else %}<strong>添加第一台主机</strong><p>准备主机公钥和预置密钥后，即可开始只读诊断。</p><a class="btn" href="{% url 'host_new' %}">添加主机</a>{% endif %}</div>{% endif %}
+{% else %}<strong>添加第一台主机</strong><p>输入服务器地址和用户名，生成一条 SSH 公钥安装命令。</p><a class="btn" href="{% url 'host_new' %}">添加主机</a>{% endif %}</div>{% endif %}
 {% include "pagination.html" %}
 </section>
 {% endblock %}

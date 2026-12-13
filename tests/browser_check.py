@@ -30,7 +30,7 @@ def login(tab, credentials):
 
 
 def snapshot(tab, name):
-    tab.screenshot(path=DEST / (name + ".png"), full_page=True)
+    tab.screenshot(path=DEST / (name + ".png"), full_page=True, animations="disabled")
     sizes = tab.evaluate("[document.documentElement.scrollWidth,innerWidth]")
     assert sizes[0] <= sizes[1], (name, sizes)
 
@@ -93,17 +93,103 @@ def catalog_preview(tab):
     print("Provider presets, keyboard model selector and key reset verified", flush=True)
 
 
-def configure(tab):
+def enroll(tab):
     tab.goto(BASE + "/hosts/")
-    if tab.locator(".data tr").count() < 2:
-        tab.goto(BASE + "/hosts/new/")
-        tab.fill("#id_alias", "edge-01")
-        tab.fill("#id_username", "monitor")
-        tab.fill("#id_address", "192.0.2.11")
-        tab.select_option("#id_key_name", "monitor_demo")
-        tab.fill("#id_host_key", PUBLIC)
-        tab.locator("main form .btn.primary").click()
-        expect(tab).to_have_url(BASE + "/hosts/")
+    tab.locator("a[href='/keys/']").click()
+    tab.fill("#create-key input[name=label]", "demo")
+    tab.locator("#create-key button").click()
+    expect(tab.locator("#public-detail")).to_be_visible()
+    expect(tab.locator("#login-public")).to_contain_text("ssh-ed25519 ")
+    assert "PRIVATE KEY" not in tab.content()
+    tab.locator("#use-key").click()
+    assert tab.locator("#id_key_name").input_value().startswith("og:demo-")
+    tab.goto(BASE + "/hosts/new/")
+    tab.fill("#id_username", "monitor")
+    tab.fill("#id_address", "192.0.2.11")
+    expect(tab.locator("#id_key_name")).to_have_value("")
+    tab.locator("#make-command").click()
+    expect(tab.locator("#installer")).to_be_visible()
+    assert tab.locator("#id_key_name").input_value().startswith("og:node-")
+    value = tab.locator("#install-command").input_value()
+    assert "192.0.2.11" in value and "monitor" in value and " | ssh " in value and "PRIVATE" not in value
+    tab.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+        configurable: true, value: {writeText: async text => { window.copied = text; }}
+    })""")
+    tab.locator("#copy-command").click()
+    expect(tab.locator("#copy-state")).to_contain_text("已复制")
+    assert tab.evaluate("window.copied") == value
+    tab.locator("[data-mode=console]").click()
+    console = tab.locator("#install-command").input_value()
+    assert " | ssh " not in console and " | sh -ec " in console
+    tab.evaluate("""() => {
+        Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined});
+        document.execCommand = command => {
+            window.legacyCopy = document.activeElement.value;
+            return command === "copy";
+        };
+    }""")
+    tab.locator("#copy-command").click()
+    expect(tab.locator("#copy-state")).to_contain_text("目标机终端")
+    assert tab.evaluate("window.legacyCopy") == console
+    tab.evaluate("document.execCommand = () => false")
+    tab.locator("#copy-command").click()
+    expect(tab.locator("#copy-state")).to_contain_text("已为你选中完整命令")
+    assert tab.locator("#install-command").evaluate(
+        "el => el.selectionStart === 0 && el.selectionEnd === el.value.length"
+    )
+    tab.locator("#command-details summary").click()
+    tab.locator("[data-mode=ssh]").click()
+    snapshot(tab, "enrollment")
+    tab.set_viewport_size({"width": 360, "height": 840})
+    tab.locator("#command-details summary").click()
+    snapshot(tab, "enrollment-mobile")
+    tab.locator("#command-details summary").click()
+    tab.fill("#id_host_key", PUBLIC)
+    expect(tab.locator("#host-fingerprint")).to_contain_text("SHA256:")
+    save = tab.locator("main form .actions .primary")
+    expect(save).to_be_disabled()
+    tab.locator("#id_confirmed").check()
+    expect(save).to_be_enabled()
+    tab.fill("#id_port", "2222")
+    expect(save).to_be_disabled()
+    expect(tab.locator("#installer")).to_be_hidden()
+    expect(tab.locator("#id_host_key")).to_have_value("")
+    tab.fill("#id_port", "22")
+    tab.set_viewport_size({"width": 1410, "height": 950})
+    tab.locator("#make-command").click()
+    expect(tab.locator("#installer")).to_be_visible()
+    assert tab.locator("#install-command").input_value() == value
+    tab.fill("#id_alias", "edge-01")
+    tab.fill("#id_host_key", PUBLIC)
+    expect(tab.locator("#id_confirmed")).to_be_enabled()
+    tab.locator("#id_confirmed").check()
+    save.click()
+    expect(tab).to_have_url(BASE + "/hosts/")
+    tab.locator("a[href='/keys/']").click()
+    expect(tab.locator("#key-table")).to_contain_text("edge-01")
+    expect(tab.locator("#key-count")).to_have_text("3")
+    tab.locator("#key-table tr").filter(has_text="edge-01").get_by_role("button", name="查看公钥").click()
+    expect(tab.locator("#public-detail")).to_be_visible()
+    assert tab.locator("#login-public").inner_text() in value
+    tab.goto(BASE + "/hosts/")
+    tab.get_by_role("link", name="编辑").click()
+    expect(tab.locator("#host-id")).to_be_visible()
+    expect(tab.locator("#changed-host")).to_be_hidden()
+    expect(tab.locator("#id_confirmed")).not_to_be_checked()
+    replacement = (
+        Ed25519PrivateKey.generate()
+        .public_key()
+        .public_bytes(Encoding.OpenSSH, PublicFormat.OpenSSH)
+        .decode()
+    )
+    tab.fill("#id_host_key", replacement)
+    expect(tab.locator("#changed-host")).to_be_visible()
+    expect(save).to_be_disabled()
+    print("Key generation, installer copy, confirmation reset and host binding verified", flush=True)
+
+
+def configure(tab):
+    enroll(tab)
     for role, label in [("sre", "现场分析"), ("review", "独立安全审核")]:
         tab.goto(BASE + "/models/")
         if tab.get_by_text(label, exact=True).count():
@@ -190,6 +276,7 @@ def responsive(tab, link):
             "/audit/",
             "/models/new/",
             "/hosts/new/",
+            "/keys/",
             link,
         ]:
             tab.goto(BASE + path if path.startswith("/") else path)

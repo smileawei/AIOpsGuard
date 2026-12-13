@@ -7,6 +7,7 @@ services:
     volumes:
       - ${OPSGUARD_FIXTURES:?Use the isolated test runner}:/fixtures:ro
   modelstub:
+    init: true
     image: ${OPSGUARD_IMAGE:?Use an isolated test image}
     pull_policy: never
     command: ["python","/fixtures/provider.py"]

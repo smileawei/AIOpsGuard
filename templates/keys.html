@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block main %}
+<script src="/static/enroll.js?v={{ version }}" defer></script>
+<div class="heading"><div><h1>SSH 密钥</h1><p>管理执行端登录密钥，私钥不会传回浏览器。</p></div>
+<a class="btn" href="{% url 'hosts' %}">返回主机</a></div>
+<div id="key-manager" class="stack" data-public="{% url 'key_public' %}" data-new="{% url 'host_new' %}">
+  {% if insecure_network %}<div class="notice warn">当前网页使用 HTTP，建议通过部署机本机入口或可信 HTTPS 页面核对和复制登录公钥。</div>{% endif %}
+  {% if not online %}<div class="notice warn">暂时无法读取执行端的密钥清单。请检查执行器状态。</div>{% endif %}
+  <section class="card pad">
+    <h2>生成专用密钥</h2>
+    <form id="create-key" action="{% url 'key_create' %}" method="post" autocomplete="off">{% csrf_token %}
+      <div class="key-row">
+        <input name="label" aria-label="密钥名称" placeholder="可选名称，例如 web-prod" maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,23}">
+        <button type="submit" class="btn primary">{% include "icon.html" with icon="key" %}生成 Ed25519 密钥</button>
+      </div>
+      <div class="help">仅在执行端创建新文件。已有密钥不会被覆盖，也不会向任何服务器写入公钥。</div>
+    </form>
+    <div class="help" id="key-status" role="status"></div>
+    <div id="public-detail" class="inset" hidden>
+      <div class="destination"><b id="public-label"></b><a class="btn primary" id="use-key" href="{% url 'host_new' %}">用于添加主机</a></div>
+      <small>登录公钥指纹</small><b class="mono" id="login-fingerprint"></b>
+      <code id="login-public"></code>
+      <button type="button" class="link" id="copy-public">{% include "icon.html" with icon="copy" %}复制登录公钥</button>
+      <div id="public-state" role="status" class="help"></div>
+      <div class="help">普通公钥不包含命令限制。建议通过“用于添加主机”生成受限安装命令。</div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>密钥清单 <small id="key-count">{{ rows|length }}</small></h2><small>包含手动预置的密钥</small></div>
+    <table class="data" id="key-table" {% if not rows %}hidden{% endif %}>
+      <thead><tr><th>名称</th><th>来源</th><th>关联主机</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for item in rows %}
+      <tr><td data-label="名称"><b>{{ item.label }}</b></td>
+        <td data-label="来源">{% if item.managed %}执行端生成{% else %}手动预置{% endif %}</td>
+        <td data-label="关联主机">{{ item.hosts|join:"、"|default:"尚未关联" }}</td>
+        <td data-label="操作">{% if item.available %}<button class="link" type="button" data-key="{{ item.name }}">查看公钥</button>{% else %}<span class="warn">暂不可用</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div id="no-keys" class="empty" {% if rows %}hidden{% endif %}><span class="tile">{% include "icon.html" with icon="key" %}</span><strong>还没有 SSH 密钥</strong><p>可在上方生成，或在添加主机时一起创建。</p></div>
+  </section>
+</div>
+{% endblock %}

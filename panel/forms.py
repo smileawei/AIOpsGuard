@@ -5,45 +5,32 @@ import guard
 import remote
 from ops import models_api as api
 from ops import runtime as rt
+from ops import sshkeys
 
+from . import enrollment
 from .jobs import pair_valid
 from .models import Host, Preferences, Profile
 
 
-class HostForm(forms.ModelForm):
+class ConnectionForm(forms.ModelForm):
     port = forms.IntegerField(label="SSH 端口", min_value=1, max_value=65535, initial=22)
-    key_name = forms.ChoiceField(
-        label="预置 SSH 密钥", help_text="只列出执行器可读的密钥名称，私钥始终留在执行端。"
-    )
+    key_name = forms.ChoiceField(label="SSH 登录密钥", required=False)
 
     class Meta:
         model = Host
-        fields = ["alias", "address", "port", "username", "key_name", "host_key", "enabled"]
+        fields = ["address", "port", "username", "key_name"]
+        labels = {"address": "IP 地址或主机名"}
         widgets = {
-            "alias": forms.TextInput(attrs={"placeholder": "例如 edge-01"}),
-            "address": forms.TextInput(attrs={"placeholder": "主机名、IPv4 或 IPv6"}),
+            "address": forms.TextInput(attrs={"placeholder": "例如 192.0.2.11"}),
             "username": forms.TextInput(attrs={"placeholder": "monitor"}),
-            "host_key": forms.Textarea(attrs={"rows": 3, "placeholder": "ssh-ed25519 AAAA…"}),
         }
-        help_texts = {"host_key": "从可信管理渠道获得主机公钥，填写密钥类型和完整 Base64 内容。"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.keys = rt.fresh("execbus/status.json").get("keys", [])
-        self.fields["key_name"].choices = [("", "请选择密钥" if self.keys else "执行端暂无可用密钥")] + [
-            (s, s) for s in self.keys
+        self.fields["key_name"].choices = [("", "新建专用密钥（推荐）")] + [
+            (s, enrollment.key_title(s)) for s in self.keys
         ]
-
-    def clean_alias(self):
-        try:
-            name = guard.alias(self.cleaned_data["alias"])
-            if name == guard.LOCAL:
-                raise ValueError()
-            return name
-        except ValueError:
-            raise forms.ValidationError(
-                "别名需以字母或数字开头，仅允许字母、数字、下划线和短横线。local 为保留名。"
-            ) from None
 
     def clean_address(self):
         try:
@@ -57,15 +44,101 @@ class HostForm(forms.ModelForm):
             raise forms.ValidationError("SSH 用户名不符合要求。")
         return value
 
+    def clean(self):
+        data = super().clean()
+        if hasattr(self.data, "getlist") and (
+            set(self.data) - set(self.fields) - {"csrfmiddlewaretoken"}
+            or any(len(self.data.getlist(k)) != 1 for k in self.data)
+        ):
+            raise forms.ValidationError("请求字段不正确，请刷新页面后重试。")
+        return data
+
+
+class HostPublicInput(forms.Textarea):
+    """Prevent accidentally pasted private keys from being echoed on a form error."""
+
+    def value_from_datadict(self, data, files, name):
+        raw = super().value_from_datadict(data, files, name)
+        return "" if raw and "PRIVATE KEY" in raw.upper() else raw
+
+
+class HostIdentityForm(ConnectionForm):
+    class Meta(ConnectionForm.Meta):
+        fields = [*ConnectionForm.Meta.fields, "host_key"]
+        widgets = {
+            **ConnectionForm.Meta.widgets,
+            "host_key": HostPublicInput(
+                attrs={
+                    "rows": 3,
+                    "placeholder": "粘贴命令返回的整行 ssh-ed25519 … SHA256:…",
+                    "spellcheck": "false",
+                }
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["key_name"].required = True
+        self.fields["key_name"].error_messages["required"] = "请先生成安装命令或选择已有密钥。"
+        self.fields["host_key"].error_messages["required"] = "请粘贴目标服务器的主机公钥，不能填写私钥。"
+
     def clean_host_key(self):
+        value = self.cleaned_data["host_key"]
         try:
-            pair, fingerprint = remote.public_key(self.cleaned_data["host_key"])
+            pair, fingerprint = remote.public_key(value)
         except (ValueError, TypeError, UnsupportedAlgorithm):
-            raise forms.ValidationError(
-                "公钥格式不正确，请核对 SSH 主机公钥，不能使用私钥或指纹代替。"
-            ) from None
+            raise forms.ValidationError("请粘贴完整的 SSH 主机公钥，不要使用私钥或单独的指纹。") from None
+        if any(part.startswith("SHA256:") and part != fingerprint for part in value.split()[2:]):
+            raise forms.ValidationError("粘贴的指纹与主机公钥不符，请重新核对。")
+        name = self.cleaned_data.get("key_name", "")
+        if name.startswith("og:") and name.endswith("-" + sshkeys.public_id(pair)):
+            raise forms.ValidationError("这是 OpsGuard 登录公钥，请粘贴目标服务器返回的主机公钥。")
         self.instance.fingerprint = fingerprint
         return pair
+
+
+class HostForm(HostIdentityForm):
+    confirmation = forms.CharField(max_length=256, required=False, widget=forms.HiddenInput)
+    confirmed = forms.BooleanField(
+        label="我已通过可信渠道核对目标主机的指纹", error_messages={"required": "请核对指纹后确认。"}
+    )
+
+    class Meta(HostIdentityForm.Meta):
+        fields = ["alias", *HostIdentityForm.Meta.fields, "enabled"]
+        widgets = {
+            **HostIdentityForm.Meta.widgets,
+            "alias": forms.TextInput(attrs={"placeholder": "可选，留空按地址生成"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["alias"].required = False
+
+    def clean_alias(self):
+        if not self.cleaned_data["alias"]:
+            return ""
+        try:
+            name = guard.alias(self.cleaned_data["alias"])
+            if name == guard.LOCAL:
+                raise ValueError()
+            return name
+        except ValueError:
+            raise forms.ValidationError(
+                "别名需以字母或数字开头，仅允许字母、数字、下划线和短横线。local 为保留名。"
+            ) from None
+
+    def clean_confirmed(self):
+        if self.data.get("confirmed") != "on":
+            raise forms.ValidationError("请核对指纹后确认。")
+        return True
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("alias") and "alias" not in self.errors and data.get("address"):
+            data["alias"] = enrollment.alias_for(data["address"])
+        if not self.errors and not enrollment.matches(data):
+            self.add_error("confirmed", "主机信息已变更或确认已过期，请重新核对指纹。")
+        return data
 
 
 # Public presets are also the source of the endpoint shown in the browser.

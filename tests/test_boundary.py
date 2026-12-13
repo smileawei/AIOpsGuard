@@ -51,7 +51,9 @@ class Boundary(TestCase):
         self.proposal = {"run": self.job, "step": 1, "incident": "slow", "action": "memory", "model": "s-v3"}
         rt.publish("policy/access.json", {self.job: self.grant})
         rt.publish("reviewcfg/profile.json", self.profile)
-        rt.publish("inventory/hosts.json", {"hid": {"revision": "hrev", "alias": "app"}})
+        rt.publish(
+            "inventory/hosts.json", {"hid": {"revision": "hrev", "alias": "app", "key_name": "fixture"}}
+        )
         rt.publish("activity/live.json", self.proposal)
         self.real_ask = api.ask
         patch = mock.patch.object(api, "ask", return_value=("r-v2", "ALLOW"))
@@ -77,6 +79,13 @@ class Boundary(TestCase):
             self.assertRaises(rt.Blocked, ipc.authorize, self.proposal)
             self.assertEqual(probe.call_count, 1)
             self.assertEqual(self.ask.call_count, 1)
+
+    def test_missing_identity_cannot_reach_probe(self):
+        ticket = ipc.authorize(self.proposal)
+        rt.publish("inventory/hosts.json", {"hid": {"revision": "hrev", "alias": "app"}})
+        with mock.patch("remote.probe") as probe:
+            self.assertRaises(rt.Blocked, ipc.execute, ticket)
+            probe.assert_not_called()
 
     def test_expiry_and_revocation(self):
         ticket = ipc.authorize(self.proposal)
@@ -174,7 +183,9 @@ class Boundary(TestCase):
         rt.publish("inventory/hosts.json", {"hid": {"revision": "changed", "alias": "app"}})
         with mock.patch("remote.probe") as probe:
             self.assertRaises(rt.Blocked, ipc.execute, ticket)
-            rt.publish("inventory/hosts.json", {"hid": {"revision": "hrev", "alias": "app"}})
+            rt.publish(
+                "inventory/hosts.json", {"hid": {"revision": "hrev", "alias": "app", "key_name": "fixture"}}
+            )
             rt.publish("activity/live.json", self.proposal | dict(action="cpu"))
             self.assertRaises(rt.Blocked, ipc.execute, ticket)
             probe.assert_not_called()

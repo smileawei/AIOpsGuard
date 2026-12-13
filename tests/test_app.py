@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from ops import runtime as rt
 from ops import transport as ipc
-from panel import jobs, worker
+from panel import enrollment, jobs, worker
 from panel.models import Audit, Conversation, Event, Host, Preferences, Profile, Run
 
 HEALTH = {"cores": 2, "uptime_s": 800, "load1": 0.4}
@@ -47,6 +47,7 @@ class App(TestCase):
             "key_name": "fixture",
             "enabled": "on",
         }
+        self.host_data.update(confirmation=enrollment.confirm(self.host_data), confirmed="on")
         self.profile = {
             "name": "planner",
             "role": "sre",

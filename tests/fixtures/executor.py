@@ -23,6 +23,9 @@ def simulated_ssh(argv, timeout):
     assert 0 < timeout <= 9
     assert argv[0] == "/usr/bin/ssh" and argv[-2] == "192.0.2.11"
     assert "-oStrictHostKeyChecking=yes" in argv and "-oIdentitiesOnly=yes" in argv
+    identity = Path(argv[argv.index("-i") + 1])
+    assert identity.parent == Path("/state/managed-ssh")
+    assert identity.stat().st_mode & 0o777 == 0o600
     known = next(i.split("=", 1)[1] for i in argv if i.startswith("-oUserKnownHostsFile="))
     assert Path(known).read_text().startswith("opsguard-pinned ssh-ed25519 ")
     action = next(k for k, v in remote.PROBES.items() if v == argv[-1])

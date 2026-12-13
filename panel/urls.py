@@ -2,6 +2,7 @@ from functools import partial
 
 from django.urls import path
 
+from . import key_views
 from . import views as v
 
 urlpatterns = [
@@ -11,6 +12,11 @@ urlpatterns = [
     path("", v.home, name="home"),
     path("hosts/", v.hosts, name="hosts"),
     path("hosts/new/", v.edit_host, name="host_new"),
+    path("keys/", key_views.keys, name="keys"),
+    path("keys/create/", key_views.key_info, {"create": True}, name="key_create"),
+    path("keys/public/", key_views.key_info, {"create": False}, name="key_public"),
+    path("hosts/command/", key_views.install_command, name="host_command"),
+    path("hosts/identity/", key_views.host_identity, name="host_identity"),
     path("hosts/<str:pk>/edit/", v.edit_host, name="host_edit"),
     path("hosts/<str:pk>/<str:action>/", v.host_action, name="host_action"),
     path("models/", v.models, name="models"),

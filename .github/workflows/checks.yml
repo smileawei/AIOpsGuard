@@ -28,6 +28,7 @@ jobs:
           python scripts/release.py
           docker compose config --quiet
           node --check assets/catalog.js
+          node --check assets/enroll.js
           node --check assets/ui.js
           node --check assets/theme.js
       - name: Offline tests

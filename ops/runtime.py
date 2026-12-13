@@ -25,6 +25,8 @@ DIRECTORIES = (
     "activity",
     "reviewbus",
     "execbus",
+    "keybus",
+    "managed-ssh",
     "reviewdb",
     "execdb",
     "ssh",

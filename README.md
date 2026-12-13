@@ -6,7 +6,7 @@ OpsGuard 是单机部署的中文 AI 运维诊断平台。SRE 模型根据问题
 
 ![诊断报告和独立审核时间线，使用模拟数据](docs/screens/diagnosis.png)
 
-[供应商与模型选择](docs/screens/provider-picker.png) · [模型配置预览](docs/screens/models.png) · [移动端暗色预览](docs/screens/mobile.png) · [使用手册](docs/USER_GUIDE.md) · [部署与恢复](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [安全边界](SECURITY.md)
+[公钥安装向导](docs/screens/enrollment.png) · [供应商与模型选择](docs/screens/provider-picker.png) · [模型配置预览](docs/screens/models.png) · [移动端暗色预览](docs/screens/mobile.png) · [使用手册](docs/USER_GUIDE.md) · [部署与恢复](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [安全边界](SECURITY.md)
 
 ## 快速启动
 
@@ -20,7 +20,7 @@ OpsGuard 是单机部署的中文 AI 运维诊断平台。SRE 模型根据问题
 
 初始化会创建本地密钥、迁移数据库并交互式创建管理员。没有预设密码。四个容器健康后，用同机浏览器访问 [控制台](http://127.0.0.1:8080)。远程使用请先阅读 [访问控制](DEPLOYMENT.md#访问控制)。
 
-1. **添加主机**。由管理员在专用的 `runtime/ssh/` 目录预置 SSH 密钥。选择密钥名称，填写别名、地址、端口、用户名和已核实的主机公钥。
+1. **添加主机**时填写 IP 和已有的 SSH 用户名，点“生成安装命令”。在可以登录目标机的终端执行这一条命令，将返回的主机公钥粘回页面，独立核对指纹后保存。详见[主机管理](docs/USER_GUIDE.md#主机管理)。
 2. **配置模型**。在模型管理中选择供应商，输入 API Key 并点击“获取模型列表”。选好文本对话模型后保存。为 SRE 和审核分别启用不同模型。自定义兼容服务仍可手动填写。
 3. **发起诊断**。例如输入“应用响应时间从 200 毫秒升到 2 秒，请检查 CPU、内存和 IO”。在报告中点选 E1、E2 等编号查看证据。
 4. **复盘**。从诊断历史继续追问、导出报告，或按请求编号查询审计日志。
@@ -29,11 +29,11 @@ OpsGuard 是单机部署的中文 AI 运维诊断平台。SRE 模型根据问题
 
 ## 能力与限制
 
-| 类别 | v1.1 |
+| 类别 | v1.2 |
 | --- | --- |
 | 运行方式 | 一台机器、四个容器、单管理员、SQLite 持久化队列 |
 | 模型管理 | OpenAI、DeepSeek、硅基流动、OpenRouter、Groq、Mistral 和自定义兼容接口 |
-| 主机管理 | 多台 Linux 主机，每个会话固定一台，支持启停和手动连接验证 |
+| 主机管理 | 执行端生成专用密钥、一条命令安装受限公钥、主机指纹核对、启停和手动验证 |
 | 指标 | 负载、CPU、内存、根分区和 inode、分页 IO、OOM、systemd 与预置服务 |
 | 诊断预算 | 默认每轮 8 次采集和 180 秒，超时或审核拒绝即停止 |
 | 数据 | API Key 和对话内容加密，完整会话默认保留 30 天，支持单独清除 |

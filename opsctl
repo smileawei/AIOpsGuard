@@ -48,6 +48,8 @@ case "${1:-help}" in
     build) docker compose build web ;;
     up)
         test -s "$OPSGUARD_STATE/secrets/django" || { echo "请先运行 ./opsctl init" >&2; exit 2; }
+        prepare_directory "$OPSGUARD_STATE/managed-ssh"
+        prepare_directory "$OPSGUARD_STATE/keybus"
         docker compose up -d --wait --wait-timeout 120 ;;
     status) docker compose ps ;;
     stop) docker compose stop ;;
