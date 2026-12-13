@@ -9,9 +9,11 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, OuterRef, Subquery
 from django.db.models.functions import TruncDate
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
+from django.http.request import split_domain_port
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
 from ops import models_api
@@ -227,6 +229,32 @@ def models(request):
 
 
 @admin
+@require_POST
+@sensitive_post_parameters("api_key")
+def discover_models(request, pk=None):
+    profile = get_object_or_404(Profile, pk=pk) if pk else None
+    allowed = set(forms.ModelAccessForm.base_fields) | {"csrfmiddlewaretoken", "revision"}
+    if set(request.POST) - allowed or any(len(request.POST.getlist(k)) != 1 for k in request.POST):
+        return JsonResponse({"error": "请求字段不正确，请刷新页面。"}, status=400)
+    if request.POST.get("revision", "") != (profile.revision if profile else ""):
+        return JsonResponse({"error": "配置已变更，请刷新页面后重试。"}, status=400)
+    form = forms.ModelAccessForm(request.POST, instance=profile)
+    if not form.is_valid():
+        return JsonResponse({"error": str(next(iter(form.errors.values()))[0])}, status=400)
+    data = form.cleaned_data
+    try:
+        with rt.limit(12):
+            ids = models_api.list_models(data["endpoint"], data["internal"], data["api_key"])
+    except (rt.Blocked, TimeoutError) as exc:
+        code = exc.code if isinstance(exc, rt.Blocked) else "timeout"
+        jobs.audit("model_list", result="failed", code=code)
+        return JsonResponse({"error": error(code)}, status=502)
+    jobs.audit("model_list")
+    return JsonResponse({"models": ids})
+
+
+@admin
+@sensitive_post_parameters("api_key")
 @transaction.atomic
 def edit_profile(request, pk=None):
     profile = get_object_or_404(Profile, pk=pk) if pk else None
@@ -245,7 +273,18 @@ def edit_profile(request, pk=None):
         jobs.publish()
         messages.success(request, "配置已加密保存，未调用模型。")
         return redirect("models")
-    return page(request, "edit", "models", "编辑模型" if pk else "添加模型", form=form, back="models")
+    return page(
+        request,
+        "edit",
+        "models",
+        "编辑模型" if pk else "添加模型",
+        form=form,
+        back="models",
+        providers=forms.PROVIDERS,
+        insecure_network=not request.is_secure()
+        and split_domain_port(request.get_host())[0] not in ("127.0.0.1", "localhost", "[::1]"),
+        profile=profile,
+    )
 
 
 @admin

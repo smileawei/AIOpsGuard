@@ -7,7 +7,7 @@ case "$(id -u)" in
     *) uid="$(id -u)"; gid="$(id -g)" ;;
 esac
 export OPSGUARD_UID="${OPSGUARD_UID:-$uid}" OPSGUARD_GID="${OPSGUARD_GID:-$gid}"
-export OPSGUARD_IMAGE="${OPSGUARD_IMAGE:-opsguard-local:1.0.0}"
+export OPSGUARD_IMAGE="${OPSGUARD_IMAGE:-opsguard-local:$(cat VERSION)}"
 export OPSGUARD_STATE="${OPSGUARD_STATE:-$PWD/runtime}"
 case "$OPSGUARD_STATE" in /*) ;; *) echo "OPSGUARD_STATE 必须为绝对路径" >&2; exit 2;; esac
 case "$OPSGUARD_STATE" in /|"$PWD") echo "请选择独立的数据目录" >&2; exit 2;; esac

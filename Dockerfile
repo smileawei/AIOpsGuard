@@ -11,7 +11,7 @@ RUN test "$OPSGUARD_UID" -gt 0 && test "$OPSGUARD_GID" -gt 0 \
     && useradd --no-create-home -d /nonexistent -s /usr/sbin/nologin -u "$OPSGUARD_UID" -g opsguard opsguard
 COPY requirements.lock ./
 RUN python -m pip install --no-cache-dir --only-binary=:all: -r requirements.lock && python -m pip check
-COPY --chmod=644 guard.py remote.py service.py manage.py ./
+COPY --chmod=644 VERSION guard.py remote.py service.py manage.py ./
 COPY ops ./ops
 COPY panel ./panel
 COPY templates ./templates

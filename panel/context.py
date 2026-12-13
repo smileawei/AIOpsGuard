@@ -2,6 +2,8 @@ from django.utils import timezone
 
 from ops import runtime as rt
 
+VERSION = (rt.BASE / "VERSION").read_text().strip()
+
 NAV = [
     ("home", "工作台", "grid"),
     ("diagnose", "AI 诊断", "pulse"),
@@ -31,5 +33,5 @@ def shell(request):
         services=state,
         ready=all(s[1] for s in state),
         today=timezone.localdate(),
-        version="1.0.0",
+        version=VERSION,
     )

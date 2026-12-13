@@ -14,6 +14,7 @@ python -B manage.py test tests -v 2
 ruff check .
 ruff format --check .
 node --check assets/ui.js
+node --check assets/catalog.js
 node --check assets/theme.js
 docker compose config --quiet
 ```
@@ -38,7 +39,7 @@ unset OPSGUARD_HOME
 
 每次测试创建随机项目名、临时目录、随机管理员密码和回环端口。测试专用 Compose 覆盖文件只在本脚本中加载。模型使用固定的 HTTP 模拟器。执行器容器没有网络，测试替换最底层 SSH 子进程调用，真实执行动作校验、主机公钥解析、凭证签发和消息通信。只允许用于隔离测试。
 
-脚本检查角色文件权限、首次登录、主机和模型管理、连接验证、两步诊断、追问、导出、拒绝与取消、布局、暗色模式、备份和恢复。结束时停止并移除自己的测试容器。测试数据和截图保留于忽略的 `.work/` 内，不可公开上传整个目录。
+脚本检查角色文件权限、首次登录、主机和模型管理、预设切换、模型目录检索、连接验证、两步诊断、追问、导出、拒绝与取消、布局、暗色模式、备份和恢复。结束时停止并移除自己的测试容器。测试数据和截图保留于忽略的 `.work/` 内，不可公开上传整个目录。
 
 ## 发布准备
 

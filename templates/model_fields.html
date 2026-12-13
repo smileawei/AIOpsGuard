@@ -1,0 +1,49 @@
+{{ providers|json_script:"provider-presets" }}
+<script src="/static/catalog.js?v={{ version }}" defer></script>
+<div id="model-editor"
+  data-discover="{% if profile %}{% url 'model_refresh' profile.pk %}{% else %}{% url 'model_discover' %}{% endif %}"
+  data-revision="{{ profile.revision|default:'' }}" data-saved-url="{{ form.initial.endpoint|default:'' }}"
+  data-saved-internal="{{ form.initial.internal|yesno:'1,0,0' }}">
+  {% for error in form.non_field_errors %}<div class="notice error">{{ error }}</div>{% endfor %}
+  <div class="form-grid">
+    {% include "field.html" with field=form.role %}
+    {% include "field.html" with field=form.provider %}
+  </div>
+  <div id="preset-address" hidden>{% include "icon.html" with icon="lock" %}<span class="mono"></span></div>
+  <div id="custom-connection">
+    {% include "field.html" with field=form.endpoint %}
+    {% include "field.html" with field=form.internal %}
+  </div>
+  {% if insecure_network %}<div class="notice warn">当前网页使用 HTTP，输入的密钥会在网络中明文传输。建议通过 HTTPS 或部署机本机入口录入。</div>{% endif %}
+  <div class="field field-api_key {% if form.api_key.errors %}bad{% endif %}">
+    <label for="id_api_key">API Key <span id="key-required" class="required" aria-hidden="true">*</span></label>
+    <div class="key-row">
+      {{ form.api_key }}
+      <button type="button" class="btn" id="get-models">
+        {% include "icon.html" with icon="download" %}<span>获取模型列表</span>
+      </button>
+    </div>
+    <div id="list-status" class="help" role="status" aria-live="polite"></div>
+    {{ form.api_key.errors }}
+  </div>
+  <div class="field field-model {% if form.model.errors %}bad{% endif %}">
+    <label for="id_model">请求模型 ID <span class="required" aria-hidden="true">*</span></label>
+    <div class="model-picker">
+      {{ form.model }}
+      <button type="button" id="show-models" aria-label="展开模型列表" aria-controls="model-list" hidden>
+        {% include "icon.html" with icon="chevron" %}
+      </button>
+    </div>
+    <ul id="model-list" role="listbox" aria-label="可用模型" hidden></ul>
+    <div class="help" id="model-hint" aria-live="polite">支持手动填写。未指定返回 ID 时，系统会严格匹配所选模型。</div>
+    {{ form.model.errors }}
+  </div>
+  <details id="model-options" {% if form.name.errors or form.expected.errors or form.completion_limit.errors or profile and profile.model != profile.expected %}open{% endif %}>
+    <summary>{% include "icon.html" with icon="chevron" %}高级设置<small>配置名称、预期返回 ID</small></summary>
+    {% include "field.html" with field=form.name %}
+    {% include "field.html" with field=form.expected %}
+    {% include "field.html" with field=form.completion_limit %}
+  </details>
+  {% include "field.html" with field=form.active %}
+  <noscript>请启用 JavaScript 来获取模型列表，或选择自定义接口并手动填写地址和模型 ID。</noscript>
+</div>

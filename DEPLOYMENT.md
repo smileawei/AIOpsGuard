@@ -93,6 +93,7 @@ services:
 | --- | --- |
 | 无法登录 | 5 分钟内连续 5 次失败会限速。忘记密码时，可在受信任的管理终端运行 `docker compose exec web python manage.py changepassword <用户名>` |
 | 没有可用密钥 | 检查执行器心跳、文件类型、所有者、权限和预置目录 |
+| 无法获取模型列表 | 确认密钥有模型列表权限，基础地址支持 `GET /models`。若只提供对话接口，可手动填写模型 ID |
 | `identity` | 核对实际返回的 `model`、服务路由和两个模型的独立性 |
 | `network` 或 `model_http` | 核对网络模式、基础地址、证书、输出上限参数和接口兼容性 |
 | `host_key` | 停止尝试，独立核对被管机公钥 |

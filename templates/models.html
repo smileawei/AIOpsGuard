@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block main %}
-<div class="heading"><div><h1>模型管理</h1><p>为分析与审核分别指定模型，支持 OpenAI 兼容接口。</p></div>
+<div class="heading"><div><h1>模型管理</h1><p>为分析与审核分别指定模型，可从供应商获取最新模型列表。</p></div>
 <a class="btn primary" href="{% url 'model_new' %}">{% include "icon.html" with icon="add" %}添加模型</a></div>
 <div class="pair">
 {% include "profile.html" with p=sre role="sre" name="SRE 分析模型" desc="分析故障，提出采集动作并生成报告" icon="spark" %}

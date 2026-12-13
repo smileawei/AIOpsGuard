@@ -7,6 +7,13 @@ from scripts import release
 
 
 class Release(TestCase):
+    def test_packaged_version_matches_default_compose_image(self):
+        root = Path(__file__).resolve().parents[1]
+        version = (root / "VERSION").read_text().strip()
+        self.assertIn("opsguard-local:" + version + "}", (root / "compose.yaml").read_text())
+        self.assertIn("!VERSION", (root / ".dockerignore").read_text())
+        self.assertIn("VERSION", (root / "Dockerfile").read_text())
+
     def test_workflow_parses_before_push(self):
         path = Path(__file__).resolve().parents[1] / ".github/workflows/checks.yml"
         workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)

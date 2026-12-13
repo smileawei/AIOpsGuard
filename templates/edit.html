@@ -1,10 +1,14 @@
 {% extends "base.html" %}
 {% block main %}
-<div class="heading"><div><h1>{{ title }}</h1><p>{% if section == 'hosts' %}填写 SSH 连接信息并核对目标主机身份。{% else %}配置兼容 Chat Completions 的模型服务。{% endif %}</p></div>
+<div class="heading"><div><h1>{{ title }}</h1><p>{% if section == 'hosts' %}填写 SSH 连接信息并核对目标主机身份。{% else %}选择供应商，填写 API Key 后获取可选模型。{% endif %}</p></div>
 <a href="{% url back %}" class="btn">返回列表</a></div>
 <div class="columns">
 <form class="card form" method="post" autocomplete="off" data-lock>{% csrf_token %}
+{% if section == 'models' %}
+{% include "model_fields.html" %}
+{% else %}
 <div class="form-grid">{% include "fields.html" %}</div>
+{% endif %}
 <div class="actions"><a class="btn" href="{% url back %}">取消</a><button class="btn primary">保存{% if section == 'hosts' %}主机{% else %}配置{% endif %}</button></div>
 </form>
 <div class="stack">
@@ -14,7 +18,8 @@
 {% if host.fingerprint %}<small>现有公钥指纹</small><code>{{ host.fingerprint }}</code>{% endif %}
 <p>只使用预置的专用 SSH 密钥，建议搭配低权限只读账号。</p></section>
 {% else %}
-<section class="card pad"><span class="tile">{% include "icon.html" with icon="lock" %}</span><h2>独立审核</h2><p>两个角色必须使用不同的模型。每次调用都核对接口返回的模型 ID，身份不明时会拒绝采集。</p><p>API Key 加密保存。保存不会产生请求，手动测试连接和发起诊断可能产生费用。</p></section>
+<section class="card pad"><span class="tile">{% include "icon.html" with icon="lock" %}</span><h2>独立审核</h2><p>两个角色必须使用不同的模型。每次调用都核对接口返回的模型 ID，身份不明时会拒绝采集。</p><p>获取列表只查询模型目录。保存时加密密钥，测试连接和发起诊断可能产生费用。</p></section>
+<section class="card pad"><h3>如何选模型</h3><p>请选择支持 Chat Completions 的文本模型。目录可能还包含图像、音频和向量模型。</p><p>优先使用带版本号的模型。若平台返回的 ID 与请求不同，请在高级设置中填写预期返回 ID。</p></section>
 {% endif %}
 <section class="card pad"><h3>配置变更</h3><p>更新正在使用的配置，会取消关联的未完成任务。已保存的诊断报告仍可回看。</p></section>
 </div></div>

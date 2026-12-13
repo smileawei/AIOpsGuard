@@ -57,6 +57,12 @@ class Fixture(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_GET(self):
+        assert self.path == "/v1/models"
+        assert self.headers["Authorization"] in ("Bearer test-only-sre-test", "Bearer test-only-review-test")
+        time.sleep(0.5)
+        self.respond({"data": [{"id": "sre-test", "created": 15}, {"id": "review-test", "created": 10}]})
+
     def do_POST(self):
         assert self.path == "/v1/chat/completions"
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -68,6 +74,9 @@ class Fixture(BaseHTTPRequestHandler):
             "model": model + "-actual",
             "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": text}}],
         }
+        self.respond(result)
+
+    def respond(self, result):
         raw = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")

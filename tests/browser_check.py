@@ -39,6 +39,60 @@ def confirm(tab):
     tab.locator("dialog button[value=confirm]").click()
 
 
+def catalog_preview(tab):
+    # Intercept the local discovery view. No provider receives a real or simulated key.
+    from urllib.parse import parse_qs
+
+    def fixture(route):
+        req = route.request
+        assert req.method == "POST" and req.url == BASE + "/models/discover/"
+        params = parse_qs(req.post_data)
+        if params["api_key"] == ["test-only-network-error"]:
+            route.abort()
+            return
+        assert params["api_key"] == ["test-only-demo"]
+        assert params["provider"] == ["openai"]
+        assert params["endpoint"] == ["https://api.openai.com/v1"]
+        assert req.headers["x-csrftoken"]
+        route.fulfill(json={"models": ["demo-analysis-v2", "demo-review-1", "demo-analysis-v1"]})
+
+    path = BASE + "/models/discover/"
+    tab.route(path, fixture)
+    try:
+        tab.goto(BASE + "/models/new/")
+        expect(tab.locator("#id_provider")).to_have_value("openai")
+        expect(tab.locator("#id_endpoint")).to_be_hidden()
+        expect(tab.locator("#preset-address")).to_contain_text("https://api.openai.com/v1")
+        expect(tab.locator("#id_completion_limit")).to_be_checked()
+        tab.fill("#id_api_key", "test-only-network-error")
+        tab.locator("#get-models").click()
+        expect(tab.locator("#list-status")).to_contain_text("无法获取列表")
+        expect(tab.locator("#id_model")).to_be_editable()
+        expect(tab.locator("#get-models")).to_be_enabled()
+        tab.fill("#id_api_key", "test-only-demo")
+        tab.locator("#get-models").click()
+        expect(tab.locator("#model-list li")).to_have_count(3)
+        snapshot(tab, "provider-picker")
+        tab.set_viewport_size({"width": 360, "height": 830})
+        snapshot(tab, "mobile-picker")
+        tab.set_viewport_size({"width": 1410, "height": 950})
+        tab.locator("#id_model").fill("analysis")
+        expect(tab.locator("#model-list li")).to_have_count(2)
+        tab.locator("#id_model").press("ArrowDown")
+        tab.locator("#id_model").press("Enter")
+        expect(tab.locator("#id_model")).to_have_value("demo-analysis-v2")
+        expect(tab.locator("#model-list")).to_be_hidden()
+        tab.select_option("#id_provider", "deepseek")
+        expect(tab.locator("#id_api_key")).to_have_value("")
+        expect(tab.locator("#id_model")).to_have_value("")
+        expect(tab.locator("#preset-address")).to_contain_text("https://api.deepseek.com")
+        expect(tab.locator("#show-models")).to_be_hidden()
+        expect(tab.locator("#id_completion_limit")).not_to_be_checked()
+    finally:
+        tab.unroute(path, fixture)
+    print("Provider presets, keyboard model selector and key reset verified", flush=True)
+
+
 def configure(tab):
     tab.goto(BASE + "/hosts/")
     if tab.locator(".data tr").count() < 2:
@@ -55,14 +109,26 @@ def configure(tab):
         if tab.get_by_text(label, exact=True).count():
             continue
         tab.goto(BASE + "/models/new/?role=" + role)
-        tab.fill("#id_name", label)
+        tab.select_option("#id_provider", "custom")
         tab.fill("#id_endpoint", "http://modelstub:9088/v1")
         tab.locator("#id_internal").check()
-        tab.fill("#id_model", role + "-test")
-        tab.fill("#id_expected", role + "-test-actual")
         tab.fill("#id_api_key", "test-only-" + role + "-test")
+        tab.locator("#get-models").click()
+        expect(tab.locator("#get-models")).to_be_disabled()
+        expect(tab.locator("#list-status")).to_contain_text("已获取 2 个模型")
+        tab.locator("#model-list").get_by_role("option", name=role + "-test", exact=True).click()
+        expect(tab.locator("#id_model")).to_have_value(role + "-test")
+        tab.locator("#model-options summary").click()
+        tab.fill("#id_name", label)
+        tab.fill("#id_expected", role + "-test-actual")
         tab.locator("main form .btn.primary").click()
         expect(tab).to_have_url(BASE + "/models/")
+    tab.locator(".data .ops a").first.click()
+    expect(tab.locator("#id_api_key")).to_have_value("")
+    tab.locator("#get-models").click()
+    expect(tab.locator("#model-list li")).to_have_count(2)
+    expect(tab.locator("#id_api_key")).to_have_value("")
+    tab.goto(BASE + "/models/")
     tab.get_by_role("button", name="测试").first.click()
     confirm(tab)
     expect(tab.locator(".notice.success")).to_contain_text("连接成功")
@@ -150,6 +216,7 @@ def main():
         tab.on("response", lambda r: errors.append((r.status, r.url)) if r.status >= 400 else None)
         try:
             login(tab, credentials)
+            catalog_preview(tab)
             configure(tab)
             link = exercise(tab)
             responsive(tab, link)

@@ -378,3 +378,34 @@ table {width:100%;border-collapse:collapse;font-size:13px}
 @media(prefers-reduced-motion:reduce) {
  *,*::before,*::after {animation:none!important;transition:none!important}
 }
+
+/* Model provider and catalog */
+.form-grid .field-provider {grid-column:auto}
+#preset-address {display:flex;align-items:center;gap:7px;color:var(--muted);margin:-6px 0 21px}
+#preset-address .icon {width:14px;height:14px;color:var(--brand)}
+.key-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+#get-models {background:var(--mint);color:var(--brand);border-color:transparent;font-size:13px;box-shadow:none}
+#get-models:hover:not(:disabled) {border-color:var(--brand);background:var(--mint)}
+#list-status[data-type=success] {color:var(--brand)}
+#list-status[data-type=error] {color:var(--danger)}
+.model-picker {position:relative}
+.model-picker:has(#show-models:not([hidden])) #id_model {padding-right:44px}
+#show-models {position:absolute;right:1px;top:1px;bottom:1px;width:40px;display:grid;place-items:center;color:var(--muted)}
+#show-models .icon {transform:rotate(90deg);width:16px}
+#show-models[aria-expanded=true] .icon {transform:rotate(-90deg)}
+#model-list {margin-top:6px;background:var(--paper);border:1px solid var(--outline);border-radius:9px;list-style:none;padding:4px;max-height:208px;overflow-y:auto;overscroll-behavior:contain}
+#model-list li {padding:9px 11px;border-radius:5px;overflow-wrap:anywhere;font-size:13px;cursor:pointer}
+#model-list li:hover {background:var(--hover)}
+#model-list li[aria-selected=true] {color:var(--brand);background:var(--mint)}
+#model-options {border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:20px}
+#model-options summary {display:flex;align-items:center;gap:8px;padding:15px 0;color:var(--ink);font-size:13px;font-weight:500;list-style:none}
+#model-options summary::-webkit-details-marker {display:none}
+#model-options summary .icon {width:15px;height:15px}
+#model-options[open] summary .icon {transform:rotate(90deg)}
+#model-options summary small {margin-left:auto}
+#model-editor .field-active {margin:0}
+@media(max-width:650px) {
+ .key-row {grid-template-columns:minmax(0,1fr);gap:8px}
+ #model-options summary {flex-wrap:wrap}
+ #model-options summary small {font-size:11px}
+}

@@ -1,4 +1,5 @@
 **
+!VERSION
 !requirements.lock
 !manage.py
 !guard.py

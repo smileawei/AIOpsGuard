@@ -1,6 +1,6 @@
 name: opsguard
 x-service: &service
-  image: ${OPSGUARD_IMAGE:-opsguard-local:1.0.0}
+  image: ${OPSGUARD_IMAGE:-opsguard-local:1.1.0}
   pull_policy: never
   restart: unless-stopped
   init: true

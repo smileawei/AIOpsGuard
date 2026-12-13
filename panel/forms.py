@@ -68,19 +68,110 @@ class HostForm(forms.ModelForm):
         return pair
 
 
-class ProfileForm(forms.ModelForm):
+# Public presets are also the source of the endpoint shown in the browser.
+PROVIDERS = {
+    "openai": {"label": "OpenAI", "endpoint": "https://api.openai.com/v1", "completion_limit": True},
+    "deepseek": {"label": "DeepSeek", "endpoint": "https://api.deepseek.com"},
+    "siliconflow": {"label": "硅基流动", "endpoint": "https://api.siliconflow.cn/v1"},
+    "openrouter": {"label": "OpenRouter", "endpoint": "https://openrouter.ai/api/v1"},
+    "groq": {"label": "Groq", "endpoint": "https://api.groq.com/openai/v1"},
+    "mistral": {"label": "Mistral", "endpoint": "https://api.mistral.ai/v1"},
+}
+
+
+def provider_for(profile):
+    for key, preset in PROVIDERS.items():
+        if (
+            not profile.internal
+            and profile.endpoint == preset["endpoint"]
+            and profile.completion_limit == preset.get("completion_limit", False)
+        ):
+            return key
+    return "custom"
+
+
+class ModelAccessForm(forms.ModelForm):
+    """Use identical destination and credential rules for listing and saving."""
+
+    provider = forms.ChoiceField(
+        label="模型供应商",
+        choices=[(code, p["label"]) for code, p in PROVIDERS.items()] + [("custom", "自定义兼容接口")],
+        required=False,
+    )
     api_key = forms.CharField(
         label="API Key",
         max_length=4096,
         required=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "placeholder": "仅写入，不回显"}),
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "new-password", "placeholder": "输入供应商的 API Key"}
+        ),
     )
 
     class Meta:
         model = Profile
+        fields = ["provider", "endpoint", "internal", "api_key"]
+        widgets = {"endpoint": forms.TextInput(attrs={"placeholder": "https://api.example.com/v1"})}
+        help_texts = {
+            "endpoint": "请填写基础路径。系统会追加 /models 或 /chat/completions。",
+            "internal": "仅允许私网地址。HTTP 会明文传输请求，请仅在可信内网使用。",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["endpoint"].required = False
+        if self.instance._state.adding:
+            self.initial["provider"] = "openai"
+            self.initial["endpoint"] = PROVIDERS["openai"]["endpoint"]
+        else:
+            self.initial["provider"] = provider_for(self.instance)
+            self.fields["api_key"].widget.attrs["placeholder"] = "留空使用此配置已保存的密钥"
+            self.fields["api_key"].help_text = "更换地址时请重新填写。已保存的密钥不会显示在浏览器中。"
+
+    def clean(self):
+        data = super().clean()
+        if hasattr(self.data, "getlist") and any(len(self.data.getlist(k)) > 1 for k in self.fields):
+            raise forms.ValidationError("表单字段重复，请刷新页面后重试。")
+        if self.errors:
+            return data
+        provider = data.get("provider") or "custom"
+        preset = PROVIDERS.get(provider)
+        address = data.get("endpoint", "").rstrip("/")
+        internal = data.get("internal", False)
+        if preset:
+            if internal or (address and address != preset["endpoint"]):
+                self.add_error("provider", "地址或网络类型与供应商不匹配，请重新选择或改用自定义接口。")
+                return data
+            address = preset["endpoint"]
+        try:
+            data["endpoint"] = api.endpoint(address, internal)
+        except ValueError:
+            self.add_error("endpoint", "地址不合法或与网络类型不匹配。公网接口仅支持 HTTPS。")
+            return data
+        key = data.get("api_key", "")
+        if key and (not key.isascii() or not key.isprintable() or " " in key):
+            self.add_error("api_key", "密钥格式不正确。")
+        if not key:
+            # Never transfer a stored secret to a new URL or a new network scope.
+            if (
+                not self.instance._state.adding
+                and self.instance.endpoint == data["endpoint"]
+                and self.instance.internal == internal
+            ):
+                try:
+                    data["api_key"] = self.instance.existing_token()
+                except rt.Blocked:
+                    self.add_error("api_key", "无法读取已保存的密钥，请核对密钥挂载。")
+            elif not internal:
+                self.add_error("api_key", "请填写此地址对应的 API Key。")
+        return data
+
+
+class ProfileForm(ModelAccessForm):
+    class Meta(ModelAccessForm.Meta):
         fields = [
             "name",
             "role",
+            "provider",
             "endpoint",
             "internal",
             "model",
@@ -90,49 +181,48 @@ class ProfileForm(forms.ModelForm):
             "active",
         ]
         help_texts = {
-            "endpoint": "填至 API 基础路径，例如 https://api.example.com/v1。系统自动追加 /chat/completions。",
-            "internal": "仅允许私网地址。HTTP 会明文传输请求，请仅在可信内网使用。",
-            "expected": "不填时严格匹配请求模型 ID。若平台使用别名，请填响应中的真实 model 字段。",
-            "completion_limit": "默认发送 max_tokens。按服务接口要求选择，系统不会自动切换并重试。",
+            **ModelAccessForm.Meta.help_texts,
+            "expected": "留空严格匹配所选 ID。若使用别名，请填写响应中的真实 model 字段。",
+            "completion_limit": "默认发送 max_tokens。按接口要求选择，系统不会自动切换并重试。",
             "active": "每个职责只能启用一套配置，启用后原配置自动停用。",
         }
         widgets = {
-            "name": forms.TextInput(attrs={"placeholder": "例如 主分析模型"}),
-            "endpoint": forms.TextInput(attrs={"placeholder": "https://api.example.com/v1"}),
+            **ModelAccessForm.Meta.widgets,
+            "name": forms.TextInput(attrs={"placeholder": "自动生成，也可自行填写"}),
+            "model": forms.TextInput(
+                attrs={
+                    "placeholder": "从列表选择，或手动输入模型 ID",
+                    "autocomplete": "off",
+                    "spellcheck": "false",
+                }
+            ),
+            "expected": forms.TextInput(attrs={"placeholder": "与请求模型 ID 相同"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["name"].required = False
         if not self.instance._state.adding:
             self.fields["role"].disabled = True
-            self.fields["api_key"].help_text = "留空沿用原密钥。更改服务地址时须重新填写。"
 
     def clean(self):
         data = super().clean()
         role = data.get("role")
         if not role:
             return data
-        internal = data.get("internal", False)
-        try:
-            data["endpoint"] = api.endpoint(data.get("endpoint", ""), internal)
-        except ValueError:
-            self.add_error("endpoint", "地址不合法或与网络类型不匹配。公网接口仅支持 HTTPS。")
+        preset = PROVIDERS.get(data.get("provider"))
+        if preset:
+            data["completion_limit"] = preset.get("completion_limit", False)
+        if not data.get("name") and "name" not in self.errors and data.get("model"):
+            label = preset["label"] if preset else dict(Profile.ROLES)[role]
+            base = f"{label} · {data['model']}"[:64]
+            data["name"] = base
+            if Profile.objects.exclude(pk=self.instance.pk).filter(name=base).exists():
+                data["name"] = f"{base[:55]} · {self.instance.pk[:6]}"
         data["expected"] = data.get("expected") or data.get("model", "")
         for field in ("model", "expected"):
             if not api.ID.fullmatch(data.get(field, "")):
                 self.add_error(field, "模型 ID 含有不支持的字符。")
-        key = data.get("api_key", "")
-        if key and (not key.isascii() or not key.isprintable() or " " in key):
-            self.add_error("api_key", "密钥格式不正确。")
-        if not key:
-            if (
-                not self.instance._state.adding
-                and self.instance.endpoint == data.get("endpoint")
-                and self.instance.internal == internal
-            ):
-                data["api_key"] = self.instance.existing_token()
-            elif not internal:
-                self.add_error("api_key", "请填写此地址对应的 API Key。")
         if data.get("active") and all(k in data for k in ("model", "expected")):
             other = Profile.objects.exclude(role=role).filter(active=True).first()
             if other and not pair_valid(Profile(model=data["model"], expected=data["expected"]), other):
