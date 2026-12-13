@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="heading"><div><h1>发起诊断</h1><p>选择一台主机，描述你想排查的问题。</p></div></div>
+{% if not configured or not has_hosts %}
+<div class="notice warn"><span>开始前请完成以下配置。</span>
+{% if not has_hosts %}<a href="{% url 'host_new' %}">添加主机</a>{% endif %}
+{% if not configured %}<a href="{% url 'models' %}">配置双模型</a>{% endif %}</div>
+{% endif %}
+<div class="columns">
+<form method="post" class="card form" data-lock>{% csrf_token %}{% include "fields.html" %}
+<div class="examples"><small>常见问题</small>
+<button type="button" data-fill="服务响应变慢，请检查 CPU、内存和 IO 压力。">响应变慢</button>
+<button type="button" data-fill="请检查根分区和 inode 使用情况，评估容量风险。">磁盘容量</button>
+<button type="button" data-fill="进程疑似被 OOM Kill，请检查内存、交换区和 OOM 计数。">内存异常</button></div>
+<div class="actions"><span class="subtle">会调用模型，可能产生 API 费用</span><button class="btn primary" {% if not configured or not has_hosts %}disabled{% endif %}>{% include "icon.html" with icon="pulse" %}开始诊断</button></div>
+</form>
+<div class="stack">
+<section class="card">
+<div class="card-head"><h2>本轮配置</h2><a class="link" href="{% url 'settings' %}">设置</a></div>
+<div class="line">SRE 分析<b class="push cut">{{ sre.name|default:"未配置" }}</b></div>
+<div class="line">独立审核<b class="push cut">{{ review.name|default:"未配置" }}</b></div>
+<div class="line">采集上限<b class="push">{{ limits.steps }} 次</b></div>
+<div class="line">总时限<b class="push">{{ limits.seconds }} 秒</b></div>
+</section>
+<section class="card pad"><span class="tile">{% include "icon.html" with icon="shield" %}</span><h2>只读诊断</h2>
+<p>每次采集均需审核通过。系统只读取预设指标，不执行自定义命令。</p>
+<p>问题和证据会发送至 SRE 服务。请勿输入口令、密钥或其他敏感信息。</p></section>
+</div></div>{% endblock %}

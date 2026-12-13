@@ -1,0 +1,7 @@
+{% if page.paginator.num_pages > 1 %}
+<nav class="pages" aria-label="选择页码">
+{% if page.has_previous %}<a class="btn" href="?{{ query }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="btn" href="?{{ query }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}
+</nav>
+{% endif %}

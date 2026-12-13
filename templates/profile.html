@@ -1,0 +1,5 @@
+<section class="card pad profile">
+<div class="line"><span class="tile {% if role == 'review' %}blue{% endif %}">{% include "icon.html" %}</span><div><h2>{{ name }}</h2><small>{{ desc }}</small></div></div>
+{% if p %}<div class="selected"><div class="shrink"><b class="cut">{{ p.name }}</b><small class="cut">{{ p.expected }}</small></div><a class="link push" href="{% url 'model_edit' p.pk %}">编辑配置</a></div>
+{% else %}<a class="link" href="{% url 'model_new' %}?role={{ role }}">配置模型 {% include "icon.html" with icon="arrow" %}</a>{% endif %}
+</section>

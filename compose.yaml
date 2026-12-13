@@ -1,0 +1,123 @@
+name: opsguard
+x-service: &service
+  image: ${OPSGUARD_IMAGE:-opsguard-local:1.0.0}
+  pull_policy: never
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  mem_limit: 256m
+  logging:
+    driver: json-file
+    options: {max-size: 5m, max-file: '3'}
+
+x-check: &check
+  interval: 10s
+  timeout: 4s
+  retries: 4
+  start_period: 8s
+
+services:
+  web:
+    <<: *service
+    build:
+      context: .
+      args:
+        OPSGUARD_UID: ${OPSGUARD_UID:-10001}
+        OPSGUARD_GID: ${OPSGUARD_GID:-10001}
+    command: ["/bin/sh","-ec","python manage.py prepare && exec gunicorn --bind=0.0.0.0:8080 --workers=2 --timeout=40 --no-control-socket --umask=0o077 panel.wsgi:application"]
+    ports:
+      - "127.0.0.1:${OPSGUARD_PORT:-8080}:8080"
+    networks: [front]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      OPSGUARD_HTTPS: ${OPSGUARD_HTTPS:-0}
+      OPSGUARD_HOSTS: ${OPSGUARD_HOSTS:-}
+    mem_limit: 384m
+    secrets: [django, history, sre, review]
+    volumes:
+      - ${OPSGUARD_STATE:-./runtime}/db:/state/db
+      - ${OPSGUARD_STATE:-./runtime}/policy:/state/policy
+      - ${OPSGUARD_STATE:-./runtime}/inventory:/state/inventory
+      - ${OPSGUARD_STATE:-./runtime}/reviewcfg:/state/reviewcfg
+      - ${OPSGUARD_STATE:-./runtime}/activity:/state/activity:ro
+      - ${OPSGUARD_STATE:-./runtime}/execbus:/state/execbus:ro
+      - ${OPSGUARD_STATE:-./runtime}/reviewbus:/state/reviewbus:ro
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-c","import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8080/healthz/',timeout=2).read()==b'ok'"]
+  worker:
+    <<: *service
+    command: ["python","manage.py","worker"]
+    depends_on:
+      web: {condition: service_healthy}
+      reviewer: {condition: service_healthy}
+      executor: {condition: service_healthy}
+    networks: [analysis]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      OPSGUARD_ROLE: worker
+    secrets: [history, sre]
+    volumes:
+      - ${OPSGUARD_STATE:-./runtime}/db:/state/db
+      - ${OPSGUARD_STATE:-./runtime}/activity:/state/activity
+      - ${OPSGUARD_STATE:-./runtime}/policy:/state/policy:ro
+      - ${OPSGUARD_STATE:-./runtime}/reviewbus:/state/reviewbus:ro
+      - ${OPSGUARD_STATE:-./runtime}/execbus:/state/execbus:ro
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-c","from ops.runtime import fresh; assert fresh('activity/status.json',60)"]
+  reviewer:
+    <<: *service
+    command: ["python","-m","ops.transport","review"]
+    networks: [review]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    secrets: [sign, review]
+    volumes:
+      - ${OPSGUARD_STATE:-./runtime}/policy:/state/policy:ro
+      - ${OPSGUARD_STATE:-./runtime}/activity:/state/activity:ro
+      - ${OPSGUARD_STATE:-./runtime}/reviewcfg:/state/reviewcfg:ro
+      - ${OPSGUARD_STATE:-./runtime}/reviewdb:/state/reviewdb
+      - ${OPSGUARD_STATE:-./runtime}/reviewbus:/state/reviewbus
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-c","from ops.runtime import fresh; assert fresh('reviewbus/status.json')"]
+  executor:
+    <<: *service
+    command: ["python","-m","ops.transport","execute"]
+    networks: [targets]
+    secrets: [verify]
+    volumes:
+      - ${OPSGUARD_STATE:-./runtime}/policy:/state/policy:ro
+      - ${OPSGUARD_STATE:-./runtime}/activity:/state/activity:ro
+      - ${OPSGUARD_STATE:-./runtime}/inventory:/state/inventory:ro
+      - ${OPSGUARD_STATE:-./runtime}/ssh:/state/ssh:ro
+      - ${OPSGUARD_STATE:-./runtime}/execdb:/state/execdb
+      - ${OPSGUARD_STATE:-./runtime}/execbus:/state/execbus
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-c","from ops.runtime import fresh; assert fresh('execbus/status.json')"]
+
+networks:
+  front: {}
+  analysis: {}
+  review: {}
+  targets: {}
+
+secrets:
+  django:
+    file: ${OPSGUARD_STATE:-./runtime}/secrets/django
+  sre:
+    file: ${OPSGUARD_STATE:-./runtime}/secrets/sre
+  review:
+    file: ${OPSGUARD_STATE:-./runtime}/secrets/review
+  history:
+    file: ${OPSGUARD_STATE:-./runtime}/secrets/history
+  sign:
+    file: ${OPSGUARD_STATE:-./runtime}/secrets/sign
+  verify:
+    file: ${OPSGUARD_STATE:-./runtime}/secrets/verify

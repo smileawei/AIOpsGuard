@@ -1,0 +1,59 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")"
+case "$(id -u)" in
+    0) uid=10001; gid=10001 ;;
+    *) uid="$(id -u)"; gid="$(id -g)" ;;
+esac
+export OPSGUARD_UID="${OPSGUARD_UID:-$uid}" OPSGUARD_GID="${OPSGUARD_GID:-$gid}"
+export OPSGUARD_IMAGE="${OPSGUARD_IMAGE:-opsguard-local:1.0.0}"
+export OPSGUARD_STATE="${OPSGUARD_STATE:-$PWD/runtime}"
+case "$OPSGUARD_STATE" in /*) ;; *) echo "OPSGUARD_STATE 必须为绝对路径" >&2; exit 2;; esac
+case "$OPSGUARD_STATE" in /|"$PWD") echo "请选择独立的数据目录" >&2; exit 2;; esac
+
+prepare_directory() {
+    if [ -L "$1" ]; then echo "数据目录不能是符号链接" >&2; exit 2; fi
+    if [ ! -d "$1" ]; then
+        mkdir -m 700 "$1"
+        if [ "$(id -u)" = 0 ]; then chown "$OPSGUARD_UID:$OPSGUARD_GID" "$1"; fi
+    fi
+}
+isolated() {
+    docker run --rm -i $terminal --network none --cap-drop ALL --security-opt no-new-privileges \
+        --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+        --env OPSGUARD_SECRETS=/state/secrets --mount "type=bind,src=$OPSGUARD_STATE,dst=/state" \
+        "$OPSGUARD_IMAGE" "$@"
+}
+require_stopped() {
+    running="$(docker compose ps --status running -q)" || exit 1
+    if [ -n "$running" ]; then
+        echo "恢复或初始化前请先停止本项目容器" >&2; exit 2
+    fi
+}
+terminal=""
+case "${1:-help}" in
+    init)
+        require_stopped < /dev/null
+        prepare_directory "$OPSGUARD_STATE"
+        docker compose build web < /dev/null >&2
+        isolated python scripts/bootstrap.py < /dev/null
+        isolated python manage.py prepare < /dev/null
+        if [ "${2:-}" = "--stdin" ]; then
+            isolated python manage.py createadmin --stdin
+        else
+            terminal="-t"
+            isolated python manage.py createadmin
+        fi ;;
+    build) docker compose build web ;;
+    up)
+        test -s "$OPSGUARD_STATE/secrets/django" || { echo "请先运行 ./opsctl init" >&2; exit 2; }
+        docker compose up -d --wait --wait-timeout 120 ;;
+    status) docker compose ps ;;
+    stop) docker compose stop ;;
+    backup) isolated python scripts/backup.py create ;;
+    restore)
+        require_stopped < /dev/null
+        isolated python scripts/backup.py restore "${2:?需要备份名称}" ;;
+    *) echo '用法：./opsctl init [--stdin] | build | up | status | backup | stop | restore <name>' ;;
+esac

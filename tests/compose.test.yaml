@@ -1,0 +1,22 @@
+# Only loaded by the isolated smoke test, never embedded in production images.
+services:
+  executor:
+    networks: !reset []
+    network_mode: none
+    command: ["python","/fixtures/executor.py"]
+    volumes:
+      - ./tests/fixtures:/fixtures:ro
+  modelstub:
+    image: ${OPSGUARD_IMAGE:?Use an isolated test image}
+    pull_policy: never
+    command: ["python","/fixtures/provider.py"]
+    read_only: true
+    cap_drop: [ALL]
+    networks: [front, analysis, review]
+    volumes:
+      - ./tests/fixtures:/fixtures:ro
+networks:
+  analysis:
+    internal: true
+  review:
+    internal: true

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>{% include "head.html" %}</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<button type="button" id="veil" class="veil" aria-label="关闭导航"></button>
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="/"><img src="/static/mark.svg" alt="">OpsGuard</a>
+  <nav aria-label="主导航">
+    {% for key,label,symbol in navigation %}
+    {% if forloop.first %}<div class="nav-section">工作空间</div>{% elif key == 'hosts' %}<div class="nav-section">配置与管理</div>{% endif %}
+    <a href="{% url key %}" {% if section == key %}aria-current="page"{% endif %}>{% include "icon.html" with icon=symbol %}{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="side-foot">
+    <div class="guard-card">{% include "icon.html" with icon="shield" %}<strong>只读保护已启用</strong><small>每次采集都需独立审核</small></div>
+    <div class="side-meta">OpsGuard <span>v{{ version }}</span></div>
+  </div>
+</aside>
+<div class="shell">
+  <header class="topbar">
+    <button id="menu" class="iconbutton" aria-controls="sidebar" aria-expanded="false" aria-label="展开导航">{% include "icon.html" with icon="menu" %}</button>
+    <div class="breadcrumbs"><span>控制台</span>{% include "icon.html" with icon="chevron" %}{{ title }}</div>
+    <a href="{% url 'settings' %}" class="running-state {% if ready %}good{% else %}warn{% endif %}"><i></i>{% if ready %}系统正常{% else %}服务待检查{% endif %}</a>
+    <button class="iconbutton theme" aria-label="切换明暗主题">{% include "icon.html" with icon="moon" %}{% include "icon.html" with icon="sun" %}</button>
+    <details class="account"><summary><span class="avatar">{{ user.username|slice:':1'|upper }}</span><span>{{ user.username|truncatechars:16 }}</span>{% include "icon.html" with icon="chevron" %}</summary>
+      <div><a href="{% url 'settings' %}">管理员设置</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>{% include "icon.html" with icon="logout" %}退出登录</button></form></div>
+    </details>
+  </header>
+  <main id="main">
+    {% for message in messages %}<div role="status" class="notice {{ message.tags }}">{{ message }}<button class="iconbutton dismiss" aria-label="关闭消息">{% include "icon.html" with icon="close" %}</button></div>{% endfor %}
+    {% block main %}{% endblock %}
+  </main>
+</div>
+<dialog id="confirm"><form method="dialog"><h2>确认操作</h2><p id="confirm-text"></p><div class="actions"><button class="btn" value="cancel">取消</button><button class="btn primary" value="confirm">确认</button></div></form></dialog>
+</body></html>

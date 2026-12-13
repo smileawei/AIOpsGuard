@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="heading"><div><h1>审计日志</h1><p>追踪关键操作、审核决策和执行结果。日志不包含对话正文与密钥。</p></div></div>
+<section class="card">
+<form class="filters">
+<label>开始时间<input type="date" name="start" value="{{ request.GET.start }}"></label>
+<label>结束时间<input type="date" name="end" value="{{ request.GET.end }}"></label>
+<label>主机别名<input name="alias" value="{{ request.GET.alias }}" placeholder="所有主机"></label>
+<label>请求编号<input name="run" value="{{ request.GET.run }}" placeholder="支持前缀"></label>
+<label>结果<select name="result"><option value="">全部结果</option>{% for key,label in states %}<option value="{{ key }}" {% if request.GET.result == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>错误类别<input name="code" value="{{ request.GET.code }}" placeholder="例如 timeout"></label>
+<button class="btn">{% include "icon.html" with icon="search" %}查询</button><a class="link" href="{% url 'audit' %}">重置</a>
+</form>
+{% if page %}<div class="table-wrap"><table class="data"><thead><tr><th>时间</th><th>主机</th><th>动作</th><th>结果</th><th>请求编号</th><th>错误类别</th></tr></thead>
+<tbody>{% for a in page %}<tr><td data-label="时间">{{ a.created|date:"Y-m-d H:i:s" }}</td><td data-label="主机">{{ a.alias|default:"—" }}</td>
+<td data-label="动作">{{ a.label }}</td><td data-label="结果"><span class="badge {{ a.result }}">{{ a.state }}</span></td>
+<td data-label="请求编号">{% if a.run %}<a class="link mono" href="{% url 'audit' %}?run={{ a.run }}" title="{{ a.run }}">{{ a.run|slice:":12" }}</a>{% else %}—{% endif %}</td>
+<td data-label="错误类别">{{ a.code|default:"—" }}{% if a.code %}<small>{{ a.detail }}</small>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<div class="empty">没有符合条件的审计记录</div>{% endif %}
+{% include "pagination.html" %}
+</section>{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="heading"><div><h1>模型管理</h1><p>为分析与审核分别指定模型，支持 OpenAI 兼容接口。</p></div>
+<a class="btn primary" href="{% url 'model_new' %}">{% include "icon.html" with icon="add" %}添加模型</a></div>
+<div class="pair">
+{% include "profile.html" with p=sre role="sre" name="SRE 分析模型" desc="分析故障，提出采集动作并生成报告" icon="spark" %}
+{% include "profile.html" with p=review role="review" name="独立审核模型" desc="逐项审核采集请求，拒绝不合规操作" icon="shield" %}
+</div>
+<section class="card">
+<div class="card-head"><h2>模型配置 <small>{{ profiles|length }}</small></h2><small>API Key 仅写入，不回显</small></div>
+{% if profiles %}<div class="table-wrap"><table class="data"><thead><tr><th>名称 / 职责</th><th>服务地址</th><th>请求 / 预期返回</th><th>状态</th><th>操作</th></tr></thead>
+<tbody>{% for p in profiles %}
+<tr><td data-label="名称"><b>{{ p.name }}</b><small>{{ p.get_role_display }}</small></td>
+<td data-label="地址"><span class="mono">{{ p.endpoint }}</span><small>{% if p.internal %}指定内网{% else %}公网 HTTPS{% endif %}</small></td>
+<td data-label="模型">{{ p.model }}<small>{{ p.expected }}</small></td>
+<td data-label="状态"><span class="badge {% if p.active %}done{% endif %}">{% if p.active %}使用中{% else %}未启用{% endif %}</span></td>
+<td data-label="操作"><div class="ops">
+<form method="post" action="{% url 'model_action' p.pk 'test' %}" data-confirm="向 {{ p.name }} 发送一次模型测试请求？可能产生 API 费用。">{% csrf_token %}<button>测试</button></form>
+<a href="{% url 'model_edit' p.pk %}">编辑</a>
+<form method="post" action="{% url 'model_action' p.pk 'toggle' %}" data-confirm="更改当前{{ p.get_role_display }}配置将撤销未完成任务的授权。确认更改？">{% csrf_token %}<button>{% if p.active %}停用{% else %}启用{% endif %}</button></form>
+<form method="post" action="{% url 'model_action' p.pk 'delete' %}" data-confirm="删除 {{ p.name }} 及其加密凭据？操作不可撤销。">{% csrf_token %}<button class="danger" aria-label="删除 {{ p.name }}">{% include "icon.html" with icon="trash" %}</button></form>
+</div></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="empty"><span class="tile purple">{% include "icon.html" with icon="boxes" %}</span><strong>尚未配置模型</strong><p>保存配置不会发起请求，手动测试和诊断可能会产生费用。</p></div>{% endif %}
+</section>
+{% endblock %}

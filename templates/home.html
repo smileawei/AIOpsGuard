@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="heading">
+  <div><h1>运维概览</h1><p>{{ today|date:"Y 年 n 月 j 日" }} · 最近 7 天发起了 {{ week }} 轮诊断</p></div>
+  <a href="{% url 'diagnose' %}" class="btn primary">{% include "icon.html" with icon="add" %}发起诊断</a>
+</div>
+<section class="stats">
+  <a class="card stat" href="{% url 'hosts' %}"><span class="tile">{% include "icon.html" with icon="server" %}</span><span>已启用主机</span><strong>{{ enabled }} <small>/ {{ total }}</small></strong></a>
+  <a class="card stat" href="{% url 'history' %}?status=running"><span class="tile blue">{% include "icon.html" with icon="pulse" %}</span><span>进行中任务</span><strong>{{ in_progress }}</strong></a>
+  <a class="card stat" href="{% url 'history' %}?status=done"><span class="tile purple">{% include "icon.html" with icon="file" %}</span><span>已完成诊断</span><strong>{{ done }}</strong></a>
+  <a class="card stat" href="{% url 'audit' %}?result=denied"><span class="tile orange">{% include "icon.html" with icon="stop" %}</span><span>审核拒绝</span><strong>{{ denied }}</strong></a>
+</section>
+<div class="columns dashboard">
+  <div class="stack">
+    {% if not enabled or not configured %}
+    <section class="card setup">
+      <div class="card-head"><h2>开始使用 OpsGuard</h2><span class="subtle">配置向导</span></div>
+      <a href="{% url 'hosts' %}{% if not enabled %}new/{% endif %}"><span class="step {% if enabled %}complete{% endif %}">{% if enabled %}{% include "icon.html" with icon="check" %}{% else %}1{% endif %}</span><div>添加被管主机<small>登记可信公钥并选择执行端密钥</small></div>{% include "icon.html" with icon="chevron" %}</a>
+      <a href="{% url 'models' %}"><span class="step {% if configured %}complete{% endif %}">{% if configured %}{% include "icon.html" with icon="check" %}{% else %}2{% endif %}</span><div>配置双模型<small>分别启用 SRE 分析模型和独立审核模型</small></div>{% include "icon.html" with icon="chevron" %}</a>
+    </section>
+    {% endif %}
+    <section class="card">
+      <div class="card-head"><h2>最近诊断</h2><a class="link" href="{% url 'history' %}">查看全部 {% include "icon.html" with icon="arrow" %}</a></div>
+      {% for s in recent %}{% include "row.html" %}{% empty %}
+      <div class="empty"><span class="tile">{% include "icon.html" with icon="pulse" %}</span><strong>还没有诊断记录</strong><p>配置主机和模型后，输入故障描述即可开始。</p></div>
+      {% endfor %}
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>近期审核拒绝</h2><a class="link" href="{% url 'audit' %}?result=denied">审计日志 {% include "icon.html" with icon="arrow" %}</a></div>
+      {% for a in rejected %}<a class="line" href="{% url 'audit' %}?run={{ a.run }}"><span class="badge denied">拒绝</span><b>{{ a.alias }}</b>{{ a.label }}<small class="push">{{ a.created|date:"m-d H:i" }}</small></a>
+      {% empty %}<div class="line subtle">{% include "icon.html" with icon="shield" %}暂无审核拒绝记录</div>{% endfor %}
+    </section>
+  </div>
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>诊断趋势</h2><small>近 7 天 · 轮</small></div>
+      <svg class="chart" viewBox="0 0 336 144" role="img" aria-label="近七天诊断次数">
+        <path d="M0 108H336M0 72H336M0 36H336"/>
+        {% for bar in chart %}<g><title>{{ bar.day|date:"m-d" }} · {{ bar.n }} 轮</title><rect x="{{ bar.x }}" y="{{ bar.y }}" width="26" height="{{ bar.height }}" rx="4"/><text x="{{ bar.center }}" y="{{ bar.y|add:'-9' }}">{{ bar.n }}</text><text class="date" x="{{ bar.center }}" y="132">{{ bar.day|date:"m/d" }}</text></g>{% endfor %}
+      </svg>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>当前模型</h2><a href="{% url 'models' %}" class="link">管理 {% include "icon.html" with icon="arrow" %}</a></div>
+      <div class="line"><span class="tile">{% include "icon.html" with icon="spark" %}</span><div class="shrink"><small>SRE 分析</small><b class="cut">{{ sre.expected|default:"待配置" }}</b></div></div>
+      <div class="line"><span class="tile blue">{% include "icon.html" with icon="shield" %}</span><div class="shrink"><small>独立审核</small><b class="cut">{{ review.expected|default:"待配置" }}</b></div></div>
+    </section>
+    {% include "services.html" %}
+  </div>
+</div>
+{% endblock %}
