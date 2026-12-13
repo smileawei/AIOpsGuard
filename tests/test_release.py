@@ -1,9 +1,20 @@
+from pathlib import Path
 from unittest import TestCase
+
+import yaml
 
 from scripts import release
 
 
 class Release(TestCase):
+    def test_workflow_parses_before_push(self):
+        path = Path(__file__).resolve().parents[1] / ".github/workflows/checks.yml"
+        workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+        self.assertIn("push", workflow["on"])
+        self.assertIn("pull_request", workflow["on"])
+        for step in workflow["jobs"]["checks"]["steps"]:
+            self.assertIsInstance(step.get("run", step.get("uses")), str)
+
     def test_private_files(self):
         for path in [
             "runtime/db/control.sqlite3",
