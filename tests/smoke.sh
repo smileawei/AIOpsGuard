@@ -10,6 +10,11 @@ export COMPOSE_FILE="compose.yaml:tests/compose.test.yaml"
 export OPSGUARD_IMAGE="opsguard-local:it-${COMPOSE_PROJECT_NAME}"
 export OPSGUARD_STATE="$run_dir/runtime"
 export OPSGUARD_PREVIEWS="$run_dir/screens"
+# Root-owned checkouts created with umask 077 are unreadable to the test containers.
+# Stage only the two public scripts, leaving the checkout and test secrets private.
+export OPSGUARD_FIXTURES="$run_dir/fixtures"
+install -d -m 0755 "$OPSGUARD_FIXTURES"
+install -m 0644 tests/fixtures/executor.py tests/fixtures/provider.py "$OPSGUARD_FIXTURES/"
 export OPSGUARD_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
 export OPSGUARD_HTTPS=0
 echo "Isolated run: $run_dir"

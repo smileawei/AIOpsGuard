@@ -5,7 +5,7 @@ services:
     network_mode: none
     command: ["python","/fixtures/executor.py"]
     volumes:
-      - ./tests/fixtures:/fixtures:ro
+      - ${OPSGUARD_FIXTURES:?Use the isolated test runner}:/fixtures:ro
   modelstub:
     image: ${OPSGUARD_IMAGE:?Use an isolated test image}
     pull_policy: never
@@ -14,7 +14,7 @@ services:
     cap_drop: [ALL]
     networks: [front, analysis, review]
     volumes:
-      - ./tests/fixtures:/fixtures:ro
+      - ${OPSGUARD_FIXTURES:?Use the isolated test runner}:/fixtures:ro
 networks:
   analysis:
     internal: true
